@@ -220,7 +220,7 @@ Write-Host "   taufik  → TAUFIK NUR (taufiknrr.work@gmail.com)" -ForegroundCol
 Write-Host ""
 Write-Host "📝 Next Steps:" -ForegroundColor Cyan
 Write-Host "   1. Start server: npm run dev" -ForegroundColor White
-Write-Host "   2. Open browser: http://localhost:3005" -ForegroundColor White
+Write-Host "   2. Open browser: http://localhost:5001" -ForegroundColor White
 Write-Host "   3. Login with any employee email" -ForegroundColor White
 Write-Host "   4. Test features:" -ForegroundColor White
 Write-Host "      - Profile edit" -ForegroundColor Gray

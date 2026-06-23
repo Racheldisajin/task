@@ -40,6 +40,21 @@ export default function ProjectsPage() {
   const [projectsData, setProjectsData] = useState<any[]>([]);
   const [pageLoading, setPageLoading] = useState(true);
 
+  const categoryTagMap = useMemo(() => {
+    const map = new Map<string, string>();
+    (config?.categories || []).forEach((category: any) => {
+      if (!category) return;
+      if (typeof category === 'string') {
+        map.set(category.toLowerCase(), '');
+        return;
+      }
+      if (category?.value) {
+        map.set(String(category.value).toLowerCase(), category.tag || '');
+      }
+    });
+    return map;
+  }, [config?.categories]);
+
   const nav = (tab: string) => router.push(tab === 'overview' ? '/' : `/${tab === 'ai' ? 'ai-assistant' : tab}`);
   const openModal = async (id: string | null = null) => {
     setEditId(id);
@@ -99,10 +114,14 @@ export default function ProjectsPage() {
    */
   const filteredProjects = useMemo(() => {
     const projects = projectsData ?? [];
+    const projectsWithCategoryTag = projects.map((project: any) => ({
+      ...project,
+      category_tag: project.category_tag || categoryTagMap.get(String(project.category || '').toLowerCase()) || ''
+    }));
     
     // Apply MobileHeader filter
     if (mobileFilter === 'mine' && user?.username) {
-      return projects.filter((project: any) => {
+      return projectsWithCategoryTag.filter((project: any) => {
         const assignees = project.assignees
           ? project.assignees.split(',').map((a: string) => a.trim().toLowerCase())
           : [];
@@ -110,8 +129,8 @@ export default function ProjectsPage() {
       });
     }
     
-    return projects;
-  }, [projectsData, mobileFilter, user?.username]);
+    return projectsWithCategoryTag;
+  }, [projectsData, mobileFilter, user?.username, categoryTagMap]);
 
   const handleSave = useCallback(async (formData: any) => {
     try {

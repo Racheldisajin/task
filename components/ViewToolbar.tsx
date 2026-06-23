@@ -2,112 +2,96 @@
 
 /**
  * ViewToolbar Component
- * 
- * Toolbar with layout toggle and settings button.
- * Displays active layout mode indicator and provides access to view settings.
- * 
- * Requirements: 1.1, 1.2, 1.5, 1.6, 4.1
+ *
+ * Modern header bar for projects/tasks views with layout toggle,
+ * scope filter, and access to view settings.
  */
 
+import { Filter, LayoutGrid, LayoutList, Settings2 } from 'lucide-react';
 import styles from './ViewToolbar.module.css';
 
-// ============================================================================
-// Type Definitions
-// ============================================================================
-
 interface ViewToolbarProps {
+  title: string;
+  subtitle: string;
   layout: 'table' | 'list';
+  scopeFilter: 'all' | 'mine';
+  scopeLabelAll: string;
+  scopeLabelMine: string;
   onLayoutToggle: () => void;
+  onScopeChange: (next: 'all' | 'mine') => void;
   onOpenSettings: () => void;
+  itemCount: number;
 }
 
-// ============================================================================
-// ViewToolbar Component
-// ============================================================================
-
 export default function ViewToolbar({
+  title,
+  subtitle,
   layout,
+  scopeFilter,
+  scopeLabelAll,
+  scopeLabelMine,
   onLayoutToggle,
+  onScopeChange,
   onOpenSettings,
+  itemCount,
 }: ViewToolbarProps) {
   return (
-    <div className={styles.toolbar}>
-      {/* Layout Toggle Button - Requirements: 1.1, 1.2, 1.5 */}
-      <div className={styles.layoutToggle}>
-        <button
-          onClick={onLayoutToggle}
-          className={styles.toggleButton}
-          aria-label={`Switch to ${layout === 'table' ? 'list' : 'table'} view`}
-          title={`Switch to ${layout === 'table' ? 'list' : 'table'} view`}
-        >
-          {/* Table Icon */}
-          <svg
-            className={`${styles.icon} ${layout === 'table' ? styles.active : ''}`}
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <line x1="3" y1="9" x2="21" y2="9" />
-            <line x1="3" y1="15" x2="21" y2="15" />
-            <line x1="9" y1="3" x2="9" y2="21" />
-          </svg>
+    <section className={styles.toolbar}>
+      <div className={styles.surface}>
+        <div className={styles.hero}>
+          <div className={styles.heroCopy}>
+            <div className={styles.eyebrow}>
+              <Filter size={13} />
+              {title}
+            </div>
+            <div className={styles.titleRow}>
+              <h2>{title}</h2>
+              <span className={styles.countBadge}>{itemCount}</span>
+            </div>
+            <p>{subtitle}</p>
+          </div>
 
-          {/* List Icon */}
-          <svg
-            className={`${styles.icon} ${layout === 'list' ? styles.active : ''}`}
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <line x1="8" y1="6" x2="21" y2="6" />
-            <line x1="8" y1="12" x2="21" y2="12" />
-            <line x1="8" y1="18" x2="21" y2="18" />
-            <line x1="3" y1="6" x2="3.01" y2="6" />
-            <line x1="3" y1="12" x2="3.01" y2="12" />
-            <line x1="3" y1="18" x2="3.01" y2="18" />
-          </svg>
-        </button>
+          <div className={styles.actions}>
+            <div className={styles.scopeGroup} role="tablist" aria-label={`${title} filter`}>
+              <button
+                type="button"
+                className={`${styles.scopeButton} ${scopeFilter === 'all' ? styles.scopeButtonActive : ''}`}
+                onClick={() => onScopeChange('all')}
+              >
+                {scopeLabelAll}
+              </button>
+              <button
+                type="button"
+                className={`${styles.scopeButton} ${scopeFilter === 'mine' ? styles.scopeButtonActive : ''}`}
+                onClick={() => onScopeChange('mine')}
+              >
+                {scopeLabelMine}
+              </button>
+            </div>
 
-        {/* Active Layout Indicator - Requirements: 1.5 */}
-        <span className={styles.layoutLabel}>
-          {layout === 'table' ? 'Table' : 'List'} View
-        </span>
+            <button
+              type="button"
+              onClick={onLayoutToggle}
+              className={styles.layoutButton}
+              aria-label={`Switch to ${layout === 'table' ? 'list' : 'table'} view`}
+              title={`Switch to ${layout === 'table' ? 'list' : 'table'} view`}
+            >
+              {layout === 'table' ? <LayoutList size={16} /> : <LayoutGrid size={16} />}
+              <span>{layout === 'table' ? 'List' : 'Table'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className={styles.settingsButton}
+              aria-label="Open view settings"
+              title="View Settings"
+            >
+              <Settings2 size={16} />
+            </button>
+          </div>
+        </div>
       </div>
-
-      {/* View Settings Button - Requirements: 1.6, 4.1 */}
-      <button
-        onClick={onOpenSettings}
-        className={styles.settingsButton}
-        aria-label="Open view settings"
-        title="View Settings"
-      >
-        {/* Settings Icon */}
-        <svg
-          className={styles.icon}
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <circle cx="12" cy="12" r="3" />
-          <path d="M12 1v6m0 6v6m5.196-15.804l-4.243 4.243m-5.906 5.906l-4.243 4.243m15.804-5.196l-4.243-4.243m-5.906 5.906l-4.243-4.243" />
-        </svg>
-      </button>
-    </div>
+    </section>
   );
 }

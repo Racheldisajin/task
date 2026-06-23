@@ -3,6 +3,7 @@ import { getSessionUser } from '@/lib/api-auth';
 import { query } from '@/lib/db';
 import { hasWorkspaceAdminAccess, isPlatformSuperAdminUser } from '@/lib/workspace-permissions';
 import { getRequestWorkspaceContext } from '@/lib/workspace-context';
+import { WorkspaceModel } from '@/models/WorkspaceModel';
 
 async function ensureWorkspaceRootUnit(workspaceId: string, workspaceName: string, createdBy: string) {
   const normalizedCode = String(workspaceId)
@@ -128,11 +129,26 @@ export async function GET(req: NextRequest) {
   try {
     const action = searchParams.get('action');
     const unitId = searchParams.get('unit_id');
-    const workspaceId = workspaceContext.activeWorkspace?.workspace_id || null;
+    const requestedWorkspaceId = searchParams.get('workspace_id')?.trim() || null;
+    let workspaceId = workspaceContext.activeWorkspace?.workspace_id || null;
+    let workspaceName = workspaceContext.activeWorkspace?.name || 'Workspace';
+
+    if (requestedWorkspaceId) {
+      const accessibleWorkspaces = await WorkspaceModel.getUserWorkspaces(user.username);
+      const requestedWorkspace = accessibleWorkspaces.find(ws => ws.workspace_id === requestedWorkspaceId)
+        || (isSuperAdmin ? await WorkspaceModel.getWorkspaceById(requestedWorkspaceId) : null);
+
+      if (!requestedWorkspace?.workspace_id) {
+        return NextResponse.json({ success: false, error: 'Workspace not accessible' }, { status: 403 });
+      }
+
+      workspaceId = requestedWorkspace.workspace_id;
+      workspaceName = requestedWorkspace.name || workspaceName;
+    }
     const useGlobalLegacyView = isSuperAdmin && scopeMode === 'global';
 
     if (!useGlobalLegacyView && workspaceId) {
-      await ensureWorkspaceRootUnit(workspaceId, workspaceContext.activeWorkspace?.name || 'Workspace', user.username);
+      await ensureWorkspaceRootUnit(workspaceId, workspaceName, user.username);
     }
 
     if (action === 'get_staff' && unitId) {

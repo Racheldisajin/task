@@ -5,12 +5,15 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Shield, Users, Globe, Bot, FolderKanban, CheckSquare, Plus, Search, X,
-  Activity, Database, LogOut, Settings, Bell, ChevronDown, Sparkles, Box, Loader2
+  Activity, Database, LogOut, Settings, Bell, ChevronDown, Sparkles, Box, Loader2,
+  PencilLine, Trash2, KeyRound, Eye, EyeOff, UserPlus, CheckCircle2, XCircle
 } from 'lucide-react';
 import PageLoader from '@/components/PageLoader';
 import Toast from '@/components/Toast';
 import { useApp } from '@/lib/AppContext';
+import { getAIModelModeLabel } from '@/lib/aiModelDisplay';
 import { isPlatformSuperAdminUser } from '@/lib/workspace-permissions';
+import { usernameFromFullName } from '@/lib/utils';
 
 const NAV = [
   { id: 'dashboard',  label: 'Dashboard',  icon: Shield },
@@ -53,12 +56,28 @@ function normalizeKey(value?: string | null) {
     .replace(/^-|-$/g, '');
 }
 
+function getOrgUnitTypeLabel(value?: string | null) {
+  const key = normalizeKey(value);
+  if (key === 'company') return 'Workspace';
+  if (key === 'brand') return 'Brand';
+  if (key === 'product') return 'Produk';
+  if (key === 'division') return 'Divisi';
+  if (key === 'department') return 'Department';
+  if (key === 'team') return 'Team';
+  return 'Lainnya';
+}
+
 function isExplicitSuperAdmin(candidate?: any) {
+  const configured = String(process.env.NEXT_PUBLIC_PLATFORM_SUPER_ADMIN_USERNAME || 'superadmin')
+    .split(',')
+    .map((item) => normalizeKey(item))
+    .filter(Boolean);
+
   const normalized = [
     normalizeKey(candidate?.username),
     normalizeKey(candidate?.full_name),
   ].filter(Boolean);
-  return normalized.includes('hazevixv-admin');
+  return normalized.some((item) => configured.includes(item));
 }
 
 type SuperAdminPageProps = {
@@ -76,6 +95,29 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
   const [accessDenied, setAccessDenied] = useState(false);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [userModalMode, setUserModalMode] = useState<'create' | 'edit'>('create');
+  const [userSaving, setUserSaving] = useState(false);
+  const [showUserPassword, setShowUserPassword] = useState(false);
+  const [userPasswordHash, setUserPasswordHash] = useState<string>('');
+  const [loadingPasswordHash, setLoadingPasswordHash] = useState(false);
+  const [userForm, setUserForm] = useState<any>({
+    current_username: '',
+    username: '',
+    full_name: '',
+    email: '',
+    phone: '',
+    role: 'user',
+    workspace_role: 'member',
+    workspace_id: '',
+    job_position: '',
+    organization: '',
+    is_active: true,
+    password: '',
+    include_password: false,
+  });
+  const [userOrgUnits, setUserOrgUnits] = useState<any[]>([]);
+  const [userOrgUnitsWorkspaceId, setUserOrgUnitsWorkspaceId] = useState<string>('');
 
   // AI Worker form
   const [showForm, setShowForm] = useState(false);
@@ -141,7 +183,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
     const normalizedType = accessType === 'subscription' ? 'subscription' : accessType === 'code' ? 'code' : 'free';
     const visibility = publicFlag ? 'Public' : 'Restricted';
     const accessText = normalizedType === 'subscription'
-      ? `Subscription${planName ? ` Â· ${planName}` : ''}`
+      ? `Subscription${planName ? ` - ${planName}` : ''}`
       : normalizedType === 'code'
         ? 'Code-Based'
         : 'Free';
@@ -179,6 +221,217 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
     setToast({ message: msg, type });
     setTimeout(() => setToast(null), 3000);
   }, []);
+
+  const resetUserForm = (mode: 'create' | 'edit', item?: any) => {
+    const fullName = String(item?.full_name || '').trim();
+    const derivedUsername = item?.username || (fullName ? usernameFromFullName(fullName) : '');
+    const defaultWorkspaceId = item?.primary_workspace_id || data?.workspaces?.find((ws: any) => normalizeKey(ws.slug || ws.name) === 'raymaizing')?.workspace_id || data?.workspaces?.[0]?.workspace_id || '';
+    setUserModalMode(mode);
+    setUserForm({
+      current_username: item?.username || '',
+      username: derivedUsername,
+      full_name: item?.full_name || '',
+      email: item?.email || '',
+      phone: item?.phone || '',
+      role: item?.role || 'user',
+      workspace_role: item?.workspace_role || item?.role || 'member',
+      workspace_id: defaultWorkspaceId,
+      job_position: item?.job_position || '',
+      organization: item?.primary_organization || item?.organization || '',
+      is_active: item?.is_active === false || item?.is_active === 0 ? false : true,
+      password: '',
+      include_password: false,
+    });
+    setShowUserPassword(false);
+    setUserPasswordHash('');
+    setLoadingPasswordHash(false);
+    setUserModalOpen(true);
+  };
+
+  const loadUserPasswordHash = async () => {
+    if (!userForm.current_username) return;
+    setLoadingPasswordHash(true);
+    try {
+      const res = await fetch('/api/super-admin/users?include_password=1', { credentials: 'include', cache: 'no-store' });
+      const data = await res.json();
+      if (data.success) {
+        const found = (data.data || []).find((item: any) => item.username === userForm.current_username);
+        setUserPasswordHash(found?.password_hash || '');
+        if (!found?.password_hash) st('Password hash tidak ditemukan', 'error');
+      } else {
+        st(data.error || 'Gagal memuat password hash', 'error');
+      }
+    } catch (e: any) {
+      st(e.message, 'error');
+    } finally {
+      setLoadingPasswordHash(false);
+    }
+  };
+
+  const loadSuperAdminOrgUnits = useCallback(async (workspaceId?: string | null) => {
+    const targetWorkspaceId = String(workspaceId || '').trim();
+    if (!targetWorkspaceId) {
+      setUserOrgUnits([]);
+      setUserOrgUnitsWorkspaceId('');
+      return [];
+    }
+
+    try {
+      const res = await fetch(`/api/organization/tree?workspace_id=${encodeURIComponent(targetWorkspaceId)}`, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (data.success) {
+        const list = Array.isArray(data.flatList) ? data.flatList : [];
+        setUserOrgUnits(list);
+        setUserOrgUnitsWorkspaceId(targetWorkspaceId);
+        return list;
+      }
+      setUserOrgUnits([]);
+      setUserOrgUnitsWorkspaceId(targetWorkspaceId);
+      st(data.error || 'Failed to load organizational units', 'error');
+      return [];
+    } catch (e: any) {
+      setUserOrgUnits([]);
+      setUserOrgUnitsWorkspaceId(targetWorkspaceId);
+      st(e.message || 'Failed to load organizational units', 'error');
+      return [];
+    }
+  }, [st]);
+
+  useEffect(() => {
+    if (!userModalOpen) return;
+    const defaultWorkspaceId = userForm.workspace_id || data?.workspaces?.find((ws: any) => normalizeKey(ws.slug || ws.name) === 'raymaizing')?.workspace_id || data?.workspaces?.[0]?.workspace_id || '';
+    if (defaultWorkspaceId && defaultWorkspaceId !== userOrgUnitsWorkspaceId) {
+      void loadSuperAdminOrgUnits(defaultWorkspaceId);
+    }
+  }, [data?.workspaces, loadSuperAdminOrgUnits, userForm.workspace_id, userModalOpen, userOrgUnitsWorkspaceId]);
+
+  const saveUser = async () => {
+    if (!userForm.full_name?.trim()) {
+      st('Full name wajib diisi', 'error');
+      return;
+    }
+    const currentWorkspaceId = String(userForm.workspace_id || '').trim();
+    const availableJobUnits = currentWorkspaceId && userOrgUnitsWorkspaceId !== currentWorkspaceId
+      ? (await loadSuperAdminOrgUnits(currentWorkspaceId)).filter((unit: any) => String(unit.unit_type || '').toLowerCase() !== 'company')
+      : userOrgUnits.filter((unit: any) => String(unit.unit_type || '').toLowerCase() !== 'company');
+    if (availableJobUnits.length > 0 && !String(userForm.job_position || '').trim()) {
+      st('Primary Job Position wajib dipilih dari dropdown organizational assignment', 'error');
+      return;
+    }
+    if (userModalMode === 'create' && !userForm.password?.trim()) {
+      st('Password wajib diisi untuk user baru', 'error');
+      return;
+    }
+    setUserSaving(true);
+    try {
+      const payload = {
+        current_username: userForm.current_username || userForm.username,
+        new_username: userForm.username,
+        username: userModalMode === 'create' ? userForm.username : undefined,
+        full_name: userForm.full_name,
+        email: userForm.email || null,
+        phone: userForm.phone || null,
+        role: userForm.role,
+        workspace_role: userForm.workspace_role,
+        workspace_id: userForm.workspace_id || null,
+        job_position: userForm.job_position || null,
+        organization: userForm.organization || null,
+        is_active: !!userForm.is_active,
+        password: userForm.password || undefined,
+      };
+
+      const res = await fetch('/api/super-admin/users', {
+        method: userModalMode === 'create' ? 'POST' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.success) {
+        st(userModalMode === 'create' ? 'User created' : 'User updated', 'success');
+        setUserModalOpen(false);
+        setUserForm({
+          current_username: '',
+          username: '',
+          full_name: '',
+          email: '',
+          phone: '',
+          role: 'user',
+          workspace_role: 'member',
+          workspace_id: '',
+          job_position: '',
+          organization: '',
+          is_active: true,
+          password: '',
+          include_password: false,
+        });
+        setUserOrgUnits([]);
+        setUserOrgUnitsWorkspaceId('');
+        load();
+      } else {
+        st(data.error || 'Failed to save user', 'error');
+      }
+    } catch (e: any) {
+      st(e.message, 'error');
+    } finally {
+      setUserSaving(false);
+    }
+  };
+
+  const toggleUserStatus = async (item: any) => {
+    try {
+      const res = await fetch('/api/super-admin/users', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          current_username: item.username,
+          new_username: item.username,
+          full_name: item.full_name,
+          email: item.email,
+          phone: item.phone,
+          role: item.role,
+          workspace_role: item.workspace_role || item.role,
+          workspace_id: item.primary_workspace_id || null,
+          job_position: item.job_position || null,
+          organization: item.primary_organization || item.organization || null,
+          is_active: !item.is_active,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        st(item.is_active ? 'User deactivated' : 'User activated', 'success');
+        load();
+      } else {
+        st(data.error || 'Failed to update status', 'error');
+      }
+    } catch (e: any) {
+      st(e.message, 'error');
+    }
+  };
+
+  const deleteUser = async (item: any) => {
+    const ok = confirm(`Hapus ${item.full_name || item.username}? Ini akan menonaktifkan user dan menghapus assignment terkait.`);
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/super-admin/users?username=${encodeURIComponent(item.username)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const data = await res.json();
+      if (data.success) {
+        st('User deleted', 'success');
+        load();
+      } else {
+        st(data.error || 'Failed to delete user', 'error');
+      }
+    } catch (e: any) {
+      st(e.message, 'error');
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -392,7 +645,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
           <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#c4b5fd', marginBottom: 10 }}>Super Admin Access</div>
           <h1 style={{ margin: '0 0 10px', fontSize: 28, lineHeight: 1.1 }}>Akses superadmin belum dikenali</h1>
           <p style={{ margin: 0, color: 'rgba(226,232,240,0.86)', lineHeight: 1.7 }}>
-            Akun ini seharusnya bisa masuk ke halaman super admin. Jika kamu baru mengubah env, restart dev server dulu. Saat ini akun kamu akan dicocokkan sebagai <strong>hazevixv-admin</strong> atau daftar superadmin di environment.
+            Akun ini seharusnya bisa masuk ke halaman super admin. Jika kamu baru mengubah env, restart dev server dulu. Saat ini akun kamu akan dicocokkan sebagai <strong>{process.env.NEXT_PUBLIC_PLATFORM_SUPER_ADMIN_USERNAME || 'superadmin'}</strong> atau daftar superadmin di environment.
           </p>
         </div>
       </div>
@@ -400,6 +653,11 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
   }
 
   const filteredUsers = users.filter((u: any) => !search || u.username.toLowerCase().includes(search.toLowerCase()) || (u.full_name || '').toLowerCase().includes(search.toLowerCase()));
+  const workspaceOptions = Array.isArray(data?.workspaces) ? data.workspaces : [];
+  const selectedUserWorkspace = workspaceOptions.find((ws: any) => ws.workspace_id === userForm.workspace_id)
+    || workspaceOptions.find((ws: any) => normalizeKey(ws.slug || ws.name) === 'raymaizing')
+    || workspaceOptions[0]
+    || null;
   const selectedGrantWorker = agents.find((a: any) => a.agent_id === deployAgentId);
   const publicWorkerCount = agents.filter((a: any) => a.is_public && !a.is_personal).length;
   const restrictedWorkerCount = agents.filter((a: any) => !a.is_personal && !a.is_public).length;
@@ -418,7 +676,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
   return (
     <div style={{ minHeight: '100vh', background: 'radial-gradient(ellipse 80% 55% at 10% -8%, rgba(132,187,254,0.20) 0%, transparent 55%), radial-gradient(ellipse 70% 50% at 90% 105%, rgba(170,199,215,0.25) 0%, transparent 50%), radial-gradient(ellipse 60% 65% at 50% 50%, rgba(223,235,246,0.30) 0%, transparent 65%), linear-gradient(160deg, #f8f0ed 0%, #dfe2e7 30%, #cbdce7 65%, #dfebf6 100%)', display: 'flex', flexDirection: 'column' }}>
       
-      {/* â•â•â• TOP NAV BAR â•â•â• */}
+      {/*  TOP NAV BAR  */}
       <header style={{ background: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(16px)', borderBottom: '1px solid rgba(226,232,240,0.6)', position: 'sticky', top: 0, zIndex: 100 }}>
         <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 24px', height: 52, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           {/* Left: brand */}
@@ -456,7 +714,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
         </div>
       </header>
 
-      {/* â•â•â• MAIN CONTENT â•â•â• */}
+      {/*  MAIN CONTENT  */}
       <main style={{ flex: 1, padding: '28px 24px', maxWidth: 1280, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
         {loading ? (
           <div style={{ padding: 80, textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>Loading platform data...</div>
@@ -464,7 +722,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
           <div style={{ padding: 80, textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>Unable to load data. Ensure you have superadmin access.</div>
         ) : (
           <>
-            {/* â•â•â• DASHBOARD â•â•â• */}
+            {/*  DASHBOARD  */}
             {tab === 'dashboard' && (
               <>
                 <div style={{ marginBottom: 24 }}>
@@ -522,36 +780,82 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
               </>
             )}
 
-            {/* â•â•â• USERS â•â•â• */}
+            {/*  USERS  */}
             {tab === 'users' && (
-              <div style={{ background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(12px)', borderRadius: 14, border: '1px solid rgba(226,232,240,0.6)', overflow: 'hidden' }}>
-                <div style={{ padding: '14px 18px', borderBottom: '1px solid rgba(226,232,240,0.5)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}>All Users ({users.length})</span>
-                  <div style={{ position: 'relative', maxWidth: 280, width: '100%' }}>
-                    <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-                    <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or username..." style={{ width: '100%', padding: '7px 10px 7px 30px', borderRadius: 7, border: '1px solid rgba(226,232,240,0.8)', fontSize: 12, outline: 'none', background: '#fff' }} />
-                    {search && <button onClick={() => setSearch('')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', cursor: 'pointer', color: '#94a3b8', padding: 0, display: 'flex' }}><X size={13} /></button>}
-                  </div>
-                </div>
-                {filteredUsers.length === 0 ? (
-                  <div style={{ padding: 50, textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>No users match your search.</div>
-                ) : (
-                  <div style={{ display: 'grid', gap: 0 }}>
-                    {filteredUsers.map((u: any, i: number) => (
-                      <div key={u.username} style={{ display: 'grid', gridTemplateColumns: '1.5fr 1.5fr 1fr 1fr 0.7fr', gap: 12, padding: '11px 18px', borderBottom: i < filteredUsers.length - 1 ? '1px solid rgba(226,232,240,0.35)' : 'none', fontSize: 12, alignItems: 'center' }}>
-                        <span style={{ fontWeight: 600, color: '#0f172a' }}>{u.full_name || u.username}</span>
-                        <span style={{ color: '#64748b' }}>@{u.username}</span>
-                        <span style={{ color: '#64748b' }}>{u.email || '-'}</span>
-                        <span style={{ color: '#64748b' }}>{u.role || 'user'}</span>
-                        <span style={{ color: u.is_active ? '#059669' : '#dc2626', fontWeight: 600, textAlign: 'right' }}>{u.is_active ? 'Active' : 'Inactive'}</span>
+              <div style={{ display: 'grid', gap: 16 }}>
+                <div style={{ background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(12px)', borderRadius: 18, border: '1px solid rgba(226,232,240,0.65)', overflow: 'hidden', boxShadow: '0 18px 40px rgba(15,23,42,0.04)' }}>
+                  <div style={{ padding: '16px 18px', borderBottom: '1px solid rgba(226,232,240,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a' }}>All Users ({users.length})</div>
+                      <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>Kelola username, password, status, dan workspace role langsung dari sini.</div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <div style={{ position: 'relative', maxWidth: 300, width: '100%' }}>
+                        <Search size={13} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or username..." style={{ width: '100%', padding: '8px 10px 8px 30px', borderRadius: 10, border: '1px solid rgba(226,232,240,0.85)', fontSize: 12, outline: 'none', background: '#fff' }} />
+                        {search && <button onClick={() => setSearch('')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', cursor: 'pointer', color: '#94a3b8', padding: 0, display: 'flex' }}><X size={13} /></button>}
                       </div>
-                    ))}
+                      <button onClick={() => resetUserForm('create')} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg,#3d6ba3,#5a8fc0)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', boxShadow: '0 8px 20px rgba(61,107,163,0.18)' }}>
+                        <UserPlus size={14} /> Add User
+                      </button>
+                    </div>
                   </div>
-                )}
+                  {filteredUsers.length === 0 ? (
+                    <div style={{ padding: 56, textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>No users match your search.</div>
+                  ) : (
+                    <div style={{ display: 'grid', gap: 0 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1.2fr 1.2fr 0.9fr 0.8fr 1.1fr', gap: 12, padding: '10px 18px', background: 'rgba(248,250,252,0.9)', borderBottom: '1px solid rgba(226,232,240,0.45)', fontSize: 11, color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        <span>Name</span>
+                        <span>Username</span>
+                        <span>Contact</span>
+                        <span>Role</span>
+                        <span>Status</span>
+                        <span style={{ textAlign: 'right' }}>Actions</span>
+                      </div>
+                      {filteredUsers.map((u: any, i: number) => (
+                        <div key={u.username} style={{ display: 'grid', gridTemplateColumns: '1.5fr 1.2fr 1.2fr 0.9fr 0.8fr 1.1fr', gap: 12, padding: '12px 18px', borderBottom: i < filteredUsers.length - 1 ? '1px solid rgba(226,232,240,0.35)' : 'none', fontSize: 12, alignItems: 'center' }}>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8 }}>
+                              {u.full_name || u.username}
+                              {u.username === 'vixv' && (
+                                <span style={{ padding: '2px 6px', borderRadius: 999, background: 'rgba(16,185,129,0.12)', color: '#059669', fontSize: 10, fontWeight: 700 }}>Workspace Owner</span>
+                              )}
+                            </div>
+                            <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>{u.employee_id || u.organization || '-'}</div>
+                          </div>
+                          <div>
+                            <div style={{ color: '#0f172a', fontWeight: 600 }}>@{u.username}</div>
+                            <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>{u.role || 'user'}</div>
+                          </div>
+                          <div style={{ color: '#475569', lineHeight: 1.45 }}>
+                            <div>{u.email || '-'}</div>
+                            <div style={{ fontSize: 11, color: '#94a3b8' }}>{u.phone || '-'}</div>
+                          </div>
+                          <div style={{ color: '#475569' }}>{u.role || 'user'}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: u.is_active ? '#059669' : '#dc2626', fontWeight: 700 }}>
+                            {u.is_active ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                            {u.is_active ? 'Active' : 'Inactive'}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                            <button onClick={() => resetUserForm('edit', u)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 10px', borderRadius: 8, border: '1px solid rgba(59,130,246,0.25)', background: 'rgba(59,130,246,0.06)', color: '#3b82f6', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>
+                              <PencilLine size={13} /> Edit
+                            </button>
+                            <button onClick={() => toggleUserStatus(u)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 10px', borderRadius: 8, border: '1px solid rgba(16,185,129,0.25)', background: 'rgba(16,185,129,0.06)', color: '#059669', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>
+                              <CheckCircle2 size={13} /> {u.is_active ? 'Disable' : 'Enable'}
+                            </button>
+                            <button onClick={() => deleteUser(u)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 10px', borderRadius: 8, border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)', color: '#dc2626', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>
+                              <Trash2 size={13} /> Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
-            {/* â•â•â• WORKSPACES â•â•â• */}
+            {/*  WORKSPACES  */}
             {tab === 'workspaces' && (
               <div style={{ background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(12px)', borderRadius: 14, border: '1px solid rgba(226,232,240,0.6)', overflow: 'hidden' }}>
                 <div style={{ padding: '14px 18px', borderBottom: '1px solid rgba(226,232,240,0.5)' }}>
@@ -574,7 +878,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
               </div>
             )}
 
-            {/* â•â•â• AI WORKERS â•â•â• */}
+            {/*  AI WORKERS  */}
             {tab === 'agents' && (
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
@@ -627,7 +931,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
                         e.target.value = '';
                       }} />
                       {aAvatarPreview && (
-                        <button onClick={() => { setAAvatarPreview(null); setAAvatarFile(null); }} style={{ padding: '4px 8px', border: 'none', background: 'transparent', color: '#dc2626', cursor: 'pointer', fontSize: 11 }}>âœ• Hapus</button>
+                        <button onClick={() => { setAAvatarPreview(null); setAAvatarFile(null); }} style={{ padding: '4px 8px', border: 'none', background: 'transparent', color: '#dc2626', cursor: 'pointer', fontSize: 11 }}> Hapus</button>
                       )}
                     </div>
 
@@ -642,7 +946,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
                         <textarea placeholder="Contoh: AI Worker yang membantu tim marketing membuat konten social media, menjadwalkan posting, dan menganalisis engagement. Spesialisasi di Instagram dan TikTok." value={aBrief} onChange={e => setABrief(e.target.value)} rows={3} style={{ width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid rgba(226,232,240,0.8)', fontSize: 12, fontFamily: 'inherit', resize: 'vertical', outline: 'none', boxSizing: 'border-box' }} />
                         <button onClick={autoFillAgent} disabled={aEnhancing || !aBrief.trim()} style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, padding: '7px 16px', borderRadius: 8, border: 'none', background: (aEnhancing || !aBrief.trim()) ? '#94a3b8' : 'linear-gradient(135deg,#6366f1,#4f46e5)', color: '#fff', fontSize: 12, fontWeight: 600, cursor: (aEnhancing || !aBrief.trim()) ? 'not-allowed' : 'pointer', fontFamily: 'DM Sans, sans-serif' }}>
                           {aEnhancing ? <Loader2 size={13} style={{ animation: 'spin 0.8s linear infinite' }} /> : <Sparkles size={13} />}
-                          {aEnhancing ? 'AI Memproses...' : 'âœ¨ Auto-Fill All Fields'}
+                          {aEnhancing ? 'AI Memproses...' : ' Auto-Fill All Fields'}
                         </button>
                       </div>
                     )}
@@ -684,10 +988,10 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
                         <div style={{ display: 'grid', gap: 4 }}>
                           <span style={{ fontSize: 11, fontWeight: 700, color: '#374151' }}>Model</span>
                           <select value={aModel} onChange={e => setAModel(e.target.value)} style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid rgba(226,232,240,0.8)', fontSize: 12, background: '#fff' }}>
-                            <option value="openai/gpt-oss-20b">GPT-OSS 20B</option>
-                            <option value="openai/gpt-oss-120b">GPT-OSS 120B</option>
-                            <option value="llama-3.1-8b-instant">Llama 3.1 8B</option>
-                            <option value="llama-3.3-70b-versatile">Llama 3.3 70B</option>
+                            <option value="openai/gpt-oss-20b">Standar</option>
+                            <option value="openai/gpt-oss-120b">Thinking</option>
+                            <option value="llama-3.1-8b-instant">Standar</option>
+                            <option value="llama-3.3-70b-versatile">Pro</option>
                           </select>
                         </div>
                       </div>
@@ -823,7 +1127,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
                         }} style={{ cursor: 'pointer' }} />
                       <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}>Workers ({agents.filter((a: any) => !a.is_personal).length})</span>
                       <span style={{ fontSize: 11, color: '#94a3b8' }}>
-                        {publicWorkerCount} public Â· {restrictedWorkerCount} restricted
+                        {publicWorkerCount} public · {restrictedWorkerCount} restricted
                       </span>
                     </div>
                     <div style={{ position: 'relative', maxWidth: 200 }}>
@@ -841,12 +1145,12 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
                       return filteredWorkers.map((a: any, i: number) => {
                         const assignedCount = assignments.filter((as: any) => as.agent_id === a.agent_id).length;
                         const reachMode = a.is_public
-                          ? 'ðŸŒ Public'
+                          ? 'Public'
                           : a.role_count > 0
-                            ? `ðŸ‘¥ ${a.role_count} roles`
+                            ? `Roles ${a.role_count}`
                             : assignedCount > 0
-                              ? `ðŸ‘¤ ${assignedCount} users`
-                              : 'ðŸ”’ Restricted';
+                              ? `Users ${assignedCount}`
+                              : 'Restricted';
                         const reachColor = a.is_public ? '#059669' : a.role_count > 0 ? '#4a7ba5' : assignedCount > 0 ? '#3b82f6' : '#94a3b8';
                         return (
                           <div key={a.agent_id} style={{ display: 'grid', gridTemplateColumns: '30px 2fr 1fr 1.5fr 1.2fr 0.8fr', gap: 8, padding: '9px 18px', borderBottom: i < filteredWorkers.length - 1 ? '1px solid rgba(226,232,240,0.3)' : 'none', fontSize: 12, alignItems: 'center' }}>
@@ -865,7 +1169,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
                                 );
                               })()}
                             </div>
-                            <span style={{ color: '#64748b' }}>{a.model?.split('/').pop() || '-'}</span>
+                            <span style={{ color: '#64748b' }}>{getAIModelModeLabel(a.model)}</span>
                             <span style={{ color: reachColor, fontWeight: 600, fontSize: 11 }}>{reachMode}</span>
                             <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
                               {!a.is_public && (
@@ -892,7 +1196,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
                             </div>
                             <span style={{ color: a.is_active ? '#059669' : '#dc2626', fontWeight: 600, textAlign: 'right', display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>
                               {a.is_active ? 'Active' : 'Inactive'}
-                              <button onClick={() => deleteWorker(a.agent_id)} style={{ padding: '2px 6px', border: 'none', borderRadius: 4, background: 'rgba(239,68,68,0.1)', color: '#dc2626', cursor: 'pointer', fontSize: 10 }} title="Hapus">âœ•</button>
+                              <button onClick={() => deleteWorker(a.agent_id)} style={{ padding: '2px 6px', border: 'none', borderRadius: 4, background: 'rgba(239,68,68,0.1)', color: '#dc2626', cursor: 'pointer', fontSize: 10 }} title="Hapus">×</button>
                             </span>
                           </div>
                         );
@@ -971,7 +1275,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
                   </div>
                 ) : null}
 
-                {/* â•â•â• USER AI AGENTS SECTION â•â•â• */}
+                {/*  USER AI AGENTS SECTION  */}
                 <div style={{ background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(12px)', borderRadius: 14, border: '1px solid rgba(245,158,11,0.2)', overflow: 'hidden', marginBottom: 12 }}>
                   <div style={{ padding: '11px 18px', borderBottom: '1px solid rgba(245,158,11,0.12)', display: 'flex', alignItems: 'center', gap: 8 }}>
                     <div style={{ width: 22, height: 22, borderRadius: 6, background: 'linear-gradient(135deg,#f59e0b,#d97706)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 10, fontWeight: 800 }}>U</div>
@@ -992,7 +1296,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
                             <span style={{ fontWeight: 600, color: '#0f172a' }}>{a.name}</span>
                             <span style={{ marginLeft: 6, fontSize: 10, color: '#d97706', fontWeight: 600 }}>@{a.owner_username}</span>
                           </div>
-                          <span style={{ color: '#64748b' }}>{a.model?.split('/').pop() || '-'}</span>
+                          <span style={{ color: '#64748b' }}>{getAIModelModeLabel(a.model)}</span>
                           <span style={{ color: '#64748b' }}>{a.owner_name || a.owner_username || '-'}</span>
                           <span style={{ color: a.is_active ? '#059669' : '#dc2626', fontWeight: 600, textAlign: 'center' }}>{a.is_active ? 'Active' : 'Inactive'}</span>
                           <span style={{ color: '#94a3b8', textAlign: 'right', fontSize: 10 }}>{new Date(a.created_at).toLocaleDateString()}</span>
@@ -1002,7 +1306,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
                   })()}
                 </div>
 
-                {/* â•â•â• PERSONAL AI SECTION â•â•â• */}
+                {/*  PERSONAL AI SECTION  */}
                 <div style={{ background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(12px)', borderRadius: 14, border: '1px solid rgba(139,92,246,0.15)', overflow: 'hidden' }}>
                   <div style={{ padding: '11px 18px', borderBottom: '1px solid rgba(139,92,246,0.12)', display: 'flex', alignItems: 'center', gap: 8 }}>
                     <div style={{ width: 22, height: 22, borderRadius: 6, background: 'linear-gradient(135deg,#5a8fc0,#4a7ba5)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 10, fontWeight: 800 }}>P</div>
@@ -1023,7 +1327,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
                             <span style={{ fontWeight: 600, color: '#0f172a' }}>{a.name}</span>
                             <span style={{ marginLeft: 6, fontSize: 10, color: '#4a7ba5', fontWeight: 600 }}>@{a.owner_username}</span>
                           </div>
-                          <span style={{ color: '#64748b' }}>{a.model?.split('/').pop() || '-'}</span>
+                          <span style={{ color: '#64748b' }}>{getAIModelModeLabel(a.model)}</span>
                           <span style={{ color: '#64748b' }}>{a.owner_name || a.owner_username || '-'}</span>
                           <span style={{ color: a.is_active ? '#059669' : '#dc2626', fontWeight: 600, textAlign: 'center' }}>{a.is_active ? 'Active' : 'Inactive'}</span>
                           <span style={{ color: '#94a3b8', textAlign: 'right', fontSize: 10 }}>{new Date(a.created_at).toLocaleDateString()}</span>
@@ -1035,7 +1339,7 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
               </>
             )}
 
-            {/* â•â•â• ACTIVITY â•â•â• */}
+            {/*  ACTIVITY  */}
             {tab === 'activity' && (
               <div style={{ background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(12px)', borderRadius: 14, border: '1px solid rgba(226,232,240,0.6)', overflow: 'hidden' }}>
                 <div style={{ padding: '14px 18px', borderBottom: '1px solid rgba(226,232,240,0.5)' }}>
@@ -1050,6 +1354,269 @@ export default function SuperAdminPage({ initialTab }: SuperAdminPageProps = {})
           </>
         )}
       </main>
+
+      {userModalOpen && (
+        <div
+          onClick={(e) => e.target === e.currentTarget && setUserModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 120,
+            background: 'rgba(15,23,42,0.55)',
+            backdropFilter: 'blur(10px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div style={{ width: 'min(860px, 100%)', background: '#fff', borderRadius: 22, border: '1px solid rgba(226,232,240,0.7)', boxShadow: '0 30px 80px rgba(15,23,42,0.24)', overflow: 'hidden' }}>
+            <div style={{ padding: '18px 20px', borderBottom: '1px solid rgba(226,232,240,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#3d6ba3' }}>{userModalMode === 'create' ? 'Create User' : 'Edit User'}</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>{userForm.full_name || 'New User'}</div>
+                <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>Kelola identitas user, username, role, dan password dari satu panel yang ringkas.</div>
+              </div>
+              <button
+                onClick={() => setUserModalOpen(false)}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 12,
+                  border: '1px solid rgba(226,232,240,0.8)',
+                  background: '#fff',
+                  color: '#64748b',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div style={{ padding: 20, display: 'grid', gap: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: 14 }}>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Full Name</label>
+                  <input
+                    value={userForm.full_name}
+                    onChange={(e) => setUserForm((prev: any) => ({
+                      ...prev,
+                      full_name: e.target.value,
+                      username: userModalMode === 'create'
+                        ? usernameFromFullName(e.target.value)
+                        : prev.username || usernameFromFullName(e.target.value),
+                    }))}
+                    placeholder="M. Kevin Alziza Sihombing"
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 14, outline: 'none' }}
+                  />
+                </div>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Username</label>
+                  <input
+                    value={userForm.username}
+                    onChange={(e) => setUserForm((prev: any) => ({ ...prev, username: e.target.value.toLowerCase().replace(/\s+/g, '') }))}
+                    placeholder="mkevinalzizasihombing"
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 14, outline: 'none' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Email</label>
+                  <input
+                    value={userForm.email}
+                    onChange={(e) => setUserForm((prev: any) => ({ ...prev, email: e.target.value }))}
+                    placeholder="name@company.com"
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 14, outline: 'none' }}
+                  />
+                </div>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Phone</label>
+                  <input
+                    value={userForm.phone}
+                    onChange={(e) => setUserForm((prev: any) => ({ ...prev, phone: e.target.value }))}
+                    placeholder="+62..."
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 14, outline: 'none' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14 }}>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>System Role</label>
+                  <select value={userForm.role} onChange={(e) => setUserForm((prev: any) => ({ ...prev, role: e.target.value }))} style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 14, background: '#fff' }}>
+                    <option value="user">User</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Workspace Role</label>
+                  <select value={userForm.workspace_role} onChange={(e) => setUserForm((prev: any) => ({ ...prev, workspace_role: e.target.value }))} style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 14, background: '#fff' }}>
+                    <option value="member">Member</option>
+                    <option value="admin">Admin</option>
+                    <option value="owner">Owner</option>
+                  </select>
+                </div>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Status</label>
+                  <select value={userForm.is_active ? '1' : '0'} onChange={(e) => setUserForm((prev: any) => ({ ...prev, is_active: e.target.value === '1' }))} style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 14, background: '#fff' }}>
+                    <option value="1">Active</option>
+                    <option value="0">Inactive</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1.05fr 1.1fr', gap: 14 }}>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Workspace</label>
+                  <select
+                    value={userForm.workspace_id || ''}
+                    onChange={async (e) => {
+                      const nextWorkspaceId = e.target.value;
+                      const nextWorkspace = workspaceOptions.find((ws: any) => ws.workspace_id === nextWorkspaceId)
+                        || workspaceOptions.find((ws: any) => normalizeKey(ws.slug || ws.name) === 'raymaizing')
+                        || workspaceOptions[0]
+                        || null;
+                      setUserForm((prev: any) => ({
+                        ...prev,
+                        workspace_id: nextWorkspaceId,
+                        organization: nextWorkspace?.name || nextWorkspace?.workspace_name || prev.organization,
+                        job_position: '',
+                      }));
+                      await loadSuperAdminOrgUnits(nextWorkspaceId || null);
+                    }}
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 14, background: '#fff' }}
+                  >
+                    <option value="">-- Pilih Workspace --</option>
+                    {workspaceOptions.map((ws: any) => (
+                      <option key={ws.workspace_id} value={ws.workspace_id}>
+                        {ws.name || ws.workspace_name || ws.slug || ws.workspace_id}
+                        {ws.workspace_id === selectedUserWorkspace?.workspace_id ? ' (Selected)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Primary Job Position</label>
+                  <select
+                    value={userForm.job_position || ''}
+                    onChange={(e) => setUserForm((prev: any) => ({ ...prev, job_position: e.target.value }))}
+                    disabled={userOrgUnits.length === 0}
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 14, background: '#fff' }}
+                  >
+                    <option value="">{userOrgUnits.length === 0 ? 'Organizational units belum tersedia' : '-- Pilih dari organizational assignment --'}</option>
+                    {['division', 'department', 'team', 'unit', 'product', 'brand']
+                      .flatMap((groupType) => {
+                        const grouped = userOrgUnits
+                          .filter((unit: any) => normalizeKey(unit.unit_type) === groupType)
+                          .sort((a: any, b: any) => String(a.unit_name || '').localeCompare(String(b.unit_name || '')));
+                        if (grouped.length === 0) return [];
+                        return [
+                          <optgroup key={groupType} label={getOrgUnitTypeLabel(groupType)}>
+                            {grouped.map((unit: any) => (
+                              <option key={unit.id} value={unit.unit_name}>
+                                {unit.unit_name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ];
+                      })}
+                  </select>
+                  <div style={{ fontSize: 11, color: '#64748b' }}>Diambil dari organizational assignment agar team member otomatis sinkron.</div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Organization</label>
+                  <input
+                    value={selectedUserWorkspace?.name || selectedUserWorkspace?.workspace_name || userForm.organization || 'Workspace'}
+                    readOnly
+                    disabled
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 14, outline: 'none', background: '#f8fafc', color: '#475569' }}
+                  />
+                </div>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Workspace Note</label>
+                  <div style={{ padding: '12px 14px', borderRadius: 12, border: '1px dashed rgba(191,219,254,0.9)', background: 'rgba(239,246,255,0.9)', color: '#2563eb', fontSize: 13, lineHeight: 1.45 }}>
+                    Workspace + primary job position akan dipakai untuk sinkronisasi team member, admin panel, dan data organisasi.
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: userModalMode === 'edit' ? '1fr 1fr' : '1fr', gap: 14 }}>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{userModalMode === 'create' ? 'Password' : 'Reset Password'}</label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type={showUserPassword ? 'text' : 'password'}
+                      value={userForm.password}
+                      onChange={(e) => setUserForm((prev: any) => ({ ...prev, password: e.target.value }))}
+                      placeholder={userModalMode === 'create' ? 'Min. 6 characters' : 'Leave blank if unchanged'}
+                      style={{ width: '100%', padding: '12px 44px 12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowUserPassword(v => !v)}
+                      style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'transparent', color: '#94a3b8', cursor: 'pointer', display: 'flex' }}
+                    >
+                      {showUserPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+
+                {userModalMode === 'edit' && (
+                  <div style={{ display: 'grid', gap: 6 }}>
+                    <label style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Password Hash</label>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        value={userPasswordHash}
+                        readOnly
+                        placeholder="Click load to reveal the stored hash"
+                        style={{ flex: 1, padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', fontSize: 12, outline: 'none', background: '#f8fafc', color: '#475569' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={loadUserPasswordHash}
+                        disabled={loadingPasswordHash}
+                        style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(59,130,246,0.25)', background: 'rgba(59,130,246,0.06)', color: '#3b82f6', fontWeight: 700, cursor: loadingPasswordHash ? 'not-allowed' : 'pointer', minWidth: 110 }}
+                      >
+                        {loadingPasswordHash ? 'Loading...' : 'Load Hash'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 4, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#64748b' }}>
+                  <KeyRound size={14} />
+                  Username default dibuat dari full name, tapi tetap bisa diedit manual.
+                </div>
+                <div style={{ display: 'flex', gap: 10, marginLeft: 'auto' }}>
+                  <button
+                    onClick={() => setUserModalOpen(false)}
+                    style={{ padding: '10px 16px', borderRadius: 12, border: '1px solid rgba(226,232,240,0.9)', background: '#fff', color: '#334155', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={saveUser}
+                    disabled={userSaving}
+                    style={{ padding: '10px 16px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg,#3d6ba3,#5a8fc0)', color: '#fff', fontWeight: 800, cursor: userSaving ? 'not-allowed' : 'pointer', boxShadow: '0 10px 22px rgba(61,107,163,0.22)' }}
+                  >
+                    {userSaving ? 'Saving...' : (userModalMode === 'create' ? 'Create User' : 'Save Changes')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && <Toast message={toast.message} type={toast.type} />}
     </div>

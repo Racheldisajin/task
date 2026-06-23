@@ -1,4 +1,4 @@
-import { LayoutGrid, FolderOpen, CheckSquare, MessageCircle } from 'lucide-react';
+import { LayoutGrid, FolderOpen, CheckSquare } from 'lucide-react';
 import SettingsMenu from './SettingsMenu';
 import styles from './BottomNav.module.css';
 
@@ -10,16 +10,16 @@ interface BottomNavProps {
 
 export default function BottomNav({ activeTab, onTabChange, hidden }: BottomNavProps) {
   const items = [
-    { id: 'overview',  label: 'Home',     icon: LayoutGrid },
-    { id: 'tasks',     label: 'Tasks',    icon: CheckSquare },
-    { id: 'projects',  label: 'Projects', icon: FolderOpen },
-    { id: 'chat',      label: 'Chat',     icon: MessageCircle },
+    { id: 'overview', label: 'Home', icon: LayoutGrid },
+    { id: 'projects', label: 'Projects', icon: FolderOpen },
+    { id: 'tasks', label: 'Tasks', icon: CheckSquare },
   ];
+
   if (hidden) return null;
 
   return (
     <nav className={styles.bottomNav} aria-label="Main navigation">
-      {items.map(item => {
+      {items.map((item) => {
         const Icon = item.icon;
         const isActive = activeTab === item.id;
 

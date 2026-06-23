@@ -256,6 +256,15 @@ export function slugify(text: string | null | undefined): string {
 }
 
 /**
+ * Create a compact username from a full name.
+ * Example: "M. KEVIN ALZIZA SIHOMBING" -> "mkevinalzizasihombing"
+ */
+export function usernameFromFullName(fullName: string | null | undefined): string {
+  const compact = slugify(fullName).replace(/-/g, '');
+  return compact || 'user';
+}
+
+/**
  * Debounce function
  */
 export function debounce<T extends (...args: any[]) => any>(

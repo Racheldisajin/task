@@ -169,7 +169,7 @@ async function testChatInit() {
 
     console.log('\n✅ All tests passed! Chat system is ready.');
     console.log('\n📝 Next steps:');
-    console.log('   1. Open http://localhost:3005/chat in your browser');
+    console.log('   1. Open http://localhost:5001/chat in your browser');
     console.log('   2. Login as admin/raytask123');
     console.log('   3. Test selecting AI agents');
     console.log('   4. Test sending messages');

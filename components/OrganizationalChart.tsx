@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Building2, Users, ChevronDown, ChevronRight, Plus, Edit2, Trash2, GripVertical, Loader2, RefreshCw, User, Award, Package, Briefcase, Factory, Building, Shield, Search, X, Sparkles, Grid3x3 } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/utils';
 import styles from './OrganizationalChart.module.css';
@@ -56,6 +56,22 @@ const TYPE_ICONS: Record<string, string> = {
   company: 'shield', division: 'building-2', department: 'briefcase',
   team: 'users', product: 'package', unit: 'award'
 };
+
+function buildUnitCodeFromName(name: string) {
+  return String(name || '')
+    .trim()
+    .replace(/['"]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toUpperCase();
+}
+
+function buildUnitDescriptionFromName(name: string) {
+  const safeName = String(name || '').trim();
+  if (!safeName) return '';
+  return `Unit ${safeName} ini digunakan untuk mengelola aktivitas, koordinasi, dan operasional terkait ${safeName}.`;
+}
 
 function Avatar({ src, name, size = 36 }: { src?: string | null; name: string; size?: number }) {
   const [err, setErr] = useState(false);
@@ -132,6 +148,7 @@ export default function OrganizationalChart({ showToast }: Props) {
     office_type: 'none', parent_id: null as number | null,
     description: '', color: '#7c3aed', icon: 'building-2', is_active: 1
   });
+  const manualCodeTouchedRef = useRef(false);
 
   // Team modal
   const [showTeamModal, setShowTeamModal] = useState(false);
@@ -341,13 +358,6 @@ export default function OrganizationalChart({ showToast }: Props) {
     setDraggedNode(null);
   };
 
-  // AI autofill
-  const handleCodeChange = (code: string) => {
-    const upper = code.toUpperCase().replace(/[^A-Z0-9_]/g, '_').replace(/__+/g, '_');
-    const autoName = upper.split('_').filter(Boolean).map(w => w.charAt(0) + w.slice(1).toLowerCase()).join(' ');
-    setFormData(p => ({ ...p, unit_code: upper, unit_name: p.unit_name || autoName }));
-  };
-
   const handleTypeChange = (type: string) => {
     setFormData(p => ({
       ...p, unit_type: type,
@@ -359,6 +369,7 @@ export default function OrganizationalChart({ showToast }: Props) {
   const openCreate = (parent?: OrgUnit) => {
     setModalMode('create');
     setSelectedUnit(parent || null);
+    manualCodeTouchedRef.current = false;
     setFormData({ unit_code: '', unit_name: '', unit_type: 'division', office_type: 'none', parent_id: parent?.id || null, description: '', color: '#7c3aed', icon: 'building-2', is_active: 1 });
     setShowModal(true);
   };
@@ -366,6 +377,7 @@ export default function OrganizationalChart({ showToast }: Props) {
   const openEdit = (unit: OrgUnit) => {
     setModalMode('edit');
     setSelectedUnit(unit);
+    manualCodeTouchedRef.current = true;
     setFormData({ unit_code: unit.unit_code, unit_name: unit.unit_name, unit_type: unit.unit_type, office_type: unit.office_type || 'none', parent_id: unit.parent_id, description: '', color: unit.color, icon: unit.icon, is_active: unit.is_active });
     setShowModal(true);
   };
@@ -1725,17 +1737,28 @@ export default function OrganizationalChart({ showToast }: Props) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* Code */}
             <div>
-              <label style={labelStyle}>Unit Code * <span style={{ color: '#10b981', fontWeight: 500, fontSize: '0.75rem' }}>✨ auto-fills name</span></label>
+              <label style={labelStyle}>Unit Code * <span style={{ color: '#10b981', fontWeight: 500, fontSize: '0.75rem' }}>✨ auto-fills from name</span></label>
               <input style={{ ...inputStyle, background: modalMode === 'edit' ? '#F9FAFB' : 'white' }}
                 value={formData.unit_code} disabled={modalMode === 'edit'}
-                onChange={e => handleCodeChange(e.target.value)} placeholder="e.g. CREATIVE_TEAM" />
+                onChange={e => {
+                  manualCodeTouchedRef.current = true;
+                  setFormData(p => ({ ...p, unit_code: e.target.value.toUpperCase().replace(/\s/g, '_') }));
+                }} placeholder="e.g. CREATIVE_TEAM" />
             </div>
 
             {/* Name */}
             <div>
               <label style={labelStyle}>Unit Name *</label>
               <input style={inputStyle} value={formData.unit_name}
-                onChange={e => setFormData(p => ({ ...p, unit_name: e.target.value }))} placeholder="e.g. Creative Team" />
+                onChange={e => {
+                  const nextName = e.target.value;
+                  setFormData(p => ({
+                    ...p,
+                    unit_name: nextName,
+                    ...(modalMode === 'create' && !manualCodeTouchedRef.current ? { unit_code: buildUnitCodeFromName(nextName) } : {}),
+                    ...(modalMode === 'create' && !String(p.description || '').trim() ? { description: buildUnitDescriptionFromName(nextName) } : {})
+                  }));
+                }} placeholder="e.g. Creative Team" />
             </div>
 
             {/* Type + Office */}
@@ -1788,7 +1811,16 @@ export default function OrganizationalChart({ showToast }: Props) {
 
             {/* Description */}
             <div>
-              <label style={labelStyle}>Description</label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
+                <label style={labelStyle}>Description</label>
+                <button
+                  type="button"
+                  onClick={() => setFormData(p => ({ ...p, description: buildUnitDescriptionFromName(p.unit_name) }))}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(16,185,129,0.25)', background: 'rgba(16,185,129,0.08)', color: '#059669', borderRadius: 999, padding: '4px 10px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}
+                >
+                  <Sparkles size={12} /> AI Fill
+                </button>
+              </div>
               <textarea style={{ ...inputStyle, resize: 'vertical' }} rows={2}
                 value={formData.description} onChange={e => setFormData(p => ({ ...p, description: e.target.value }))}
                 placeholder="Brief description..." />

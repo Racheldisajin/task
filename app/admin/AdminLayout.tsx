@@ -15,8 +15,8 @@ type Tab = 'users' | 'agents' | 'roles' | 'organization';
 
 const TAB_CONFIG: { id: Tab; label: string; icon: any; path: string }[] = [
   { id: 'users', label: 'Users', icon: Users, path: '/admin/users' },
-  { id: 'agents', label: 'AI Agents', icon: Bot, path: '/admin/agents' },
-  { id: 'roles', label: 'Roles & Delivery', icon: Tag, path: '/admin/roles' },
+  { id: 'agents', label: 'Agents', icon: Bot, path: '/admin/agents' },
+  { id: 'roles', label: 'Roles', icon: Tag, path: '/admin/roles' },
   { id: 'organization', label: 'Organization', icon: Briefcase, path: '/admin/organization' },
 ];
 
@@ -68,8 +68,8 @@ export default function AdminLayout({ children, extraHeader, activeTab: tab, sea
   const getTabLabel = (t: Tab) => {
     switch (t) {
       case 'users': return `Users (${users.length})`;
-      case 'agents': return `AI Agents (${agents.filter(a => !a.is_personal).length}W · ${agents.filter(a => a.is_personal).length}P)`;
-      case 'roles': return `Roles & Delivery (${positions.length})`;
+      case 'agents': return 'Agents';
+      case 'roles': return `Roles (${positions.length})`;
       case 'organization': return 'Organization';
     }
   };

@@ -245,7 +245,7 @@ async function main() {
     
     console.log('🚀 Ready to use!');
     console.log('   Start server: npm run dev');
-    console.log('   Go to: http://localhost:3005/chat');
+    console.log('   Go to: http://localhost:5001/chat');
     console.log('   Click "New Chat" → Select AI Agent\n');
 
   } catch (error) {

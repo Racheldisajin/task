@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/api-auth';
 import { query } from '@/lib/db';
 import { ResultSetHeader } from 'mysql2';
+import { ensureUniqueUsername, syncUsernameAcrossTables } from '@/lib/user-admin';
 
 const PROFILE_FIELDS = [
   'username',
@@ -94,25 +95,47 @@ export async function PUT(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { full_name, email, job_position, organization, bio, phone, avatar } = body;
+    const { username, full_name, email, job_position, organization, bio, phone, avatar } = body;
 
     if (!full_name || !full_name.trim()) {
       return NextResponse.json({ success: false, error: 'Full name is required' }, { status: 400 });
     }
 
+    const currentUsername = String(user.username || '').trim();
+    let nextUsername = currentUsername;
+    const requestedUsername = String(username || '').trim();
+    if (requestedUsername && requestedUsername !== currentUsername) {
+      nextUsername = await ensureUniqueUsername(requestedUsername, currentUsername);
+    }
+
     if (email && email.trim()) {
       const existingUsers = await query<any[]>(
         'SELECT username FROM users WHERE email = ? AND username != ?',
-        [email.trim(), user.username]
+        [email.trim(), currentUsername]
       );
       if (existingUsers.length > 0) {
         return NextResponse.json({ success: false, error: 'Email already taken by another user' }, { status: 400 });
       }
     }
 
+    if (requestedUsername) {
+      const existingUsername = await query<any[]>(
+        'SELECT username FROM users WHERE username = ? AND username != ? LIMIT 1',
+        [nextUsername, currentUsername]
+      );
+      if (existingUsername.length > 0) {
+        return NextResponse.json({ success: false, error: 'Username already taken by another user' }, { status: 400 });
+      }
+    }
+
     const columns = await getUsersColumns();
     const updates: string[] = [];
     const values: any[] = [];
+
+    if (columns.has('username') && nextUsername !== currentUsername) {
+      updates.push('username = ?');
+      values.push(nextUsername);
+    }
 
     const optionalUpdates: Array<[string, any]> = [
       ['full_name', full_name],
@@ -147,14 +170,18 @@ export async function PUT(req: NextRequest) {
       updates.push('updated_at = NOW()');
     }
 
-    values.push(user.username);
+    values.push(currentUsername);
 
     await query<ResultSetHeader>(
       `UPDATE users SET ${updates.join(', ')} WHERE username = ?`,
       values
     );
 
-    const updatedProfile = await selectProfileByUsername(user.username);
+    if (nextUsername !== currentUsername) {
+      await syncUsernameAcrossTables(currentUsername, nextUsername);
+    }
+
+    const updatedProfile = await selectProfileByUsername(nextUsername);
 
     return NextResponse.json({
       success: true,

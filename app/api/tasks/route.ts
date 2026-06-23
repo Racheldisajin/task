@@ -3,8 +3,9 @@ import { TaskModel } from '@/models/TaskModel';
 import { ProjectModel } from '@/models/ProjectModel';
 import { getAuditActor, requireUser } from '@/lib/api-auth';
 import { query } from '@/lib/db';
-import { getRequestWorkspaceContext, buildWorkspaceEntityScope } from '@/lib/workspace-context';
+import { getRequestWorkspaceContext } from '@/lib/workspace-context';
 import { normalizeCsvList, normalizeOptionalDate, normalizeText } from '@/lib/normalizers';
+import { buildTaskVisibilityScope } from '@/lib/item-visibility';
 
 const tasksCache: Record<string, { ts: number; data: any[]; activeWorkspace: any }> = {};
 const TASKS_CACHE_TTL = 15_000;
@@ -33,7 +34,9 @@ function getTaskCreateFingerprint(username: string, workspaceId: string | null |
     due_date: normalizeOptionalDate(body?.due_date) || '',
     notes: normalizeText(body?.notes)?.toLowerCase() || '',
     url: normalizeText(body?.url)?.toLowerCase() || '',
+    accounts: normalizeText(body?.accounts)?.toLowerCase() || '',
     brief: normalizeText(body?.brief)?.toLowerCase() || '',
+    asset_bundle: normalizeText(body?.asset_bundle)?.toLowerCase() || '',
   });
 }
 
@@ -42,7 +45,7 @@ export async function GET(request: NextRequest) {
     const auth = await requireUser(request);
     if ('response' in auth) return auth.response;
 
-    const { activeWorkspace, memberUsernames } = await getRequestWorkspaceContext(request);
+    const { activeWorkspace } = await getRequestWorkspaceContext(request);
     const { searchParams } = new URL(request.url);
     const noCache = searchParams.get('nocache') === '1';
     const cacheKey = `${auth.user.username}:${activeWorkspace?.workspace_id || 'none'}:tasks`;
@@ -56,15 +59,16 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const scopeUsernames = memberUsernames.length > 0 ? memberUsernames : [auth.user.username];
-    const scope = buildWorkspaceEntityScope('t', activeWorkspace?.workspace_id, scopeUsernames, {
-      ownerColumn: 'assignee',
-      assigneeColumn: 'assignees'
-    });
+    const scope = await buildTaskVisibilityScope('t', activeWorkspace?.workspace_id, {
+      username: auth.user.username,
+      full_name: auth.user.full_name,
+      role: auth.user.role
+    }, activeWorkspace);
 
     const tasks = await query<any[]>(`
-      SELECT *
+      SELECT t.*
       FROM tasks t
+      LEFT JOIN projects p ON p.project_id = t.project_id
       WHERE ${scope.sql}
       ORDER BY t.updated_at DESC
     `, scope.params);

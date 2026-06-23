@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/api-auth';
 import { query } from '@/lib/db';
+import { getRequestWorkspaceContext } from '@/lib/workspace-context';
 
 /**
  * GET /api/user-team-members
@@ -14,12 +15,17 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const workspaceContext = await getRequestWorkspaceContext(req);
+    const workspaceId = workspaceContext.activeWorkspace?.workspace_id || null;
+
     // Get all organizational units where this user is assigned
     const userUnits = await query<any[]>(`
-      SELECT DISTINCT org_unit_id
-      FROM org_unit_staff
-      WHERE username = ?
-    `, [user.username]);
+      SELECT DISTINCT ous.org_unit_id
+      FROM org_unit_staff ous
+      JOIN organizational_units ou ON ou.id = ous.org_unit_id
+      WHERE ous.username = ?
+        ${workspaceId ? 'AND ou.workspace_id = ?' : ''}
+    `, workspaceId ? [user.username, workspaceId] : [user.username]);
 
     if (userUnits.length === 0) {
       // User has no organizational assignments, return empty list
@@ -34,6 +40,7 @@ export async function GET(req: NextRequest) {
         ous.username,
         u.full_name,
         u.job_position,
+        u.organization,
         u.avatar,
         u.email,
         GROUP_CONCAT(DISTINCT ou.unit_name ORDER BY ou.unit_name SEPARATOR ', ') as units
@@ -43,9 +50,10 @@ export async function GET(req: NextRequest) {
       WHERE ous.org_unit_id IN (${unitIds.map(() => '?').join(',')})
         AND u.is_active = 1
         AND ous.username != ?
+        ${workspaceId ? 'AND ou.workspace_id = ?' : ''}
       GROUP BY ous.username, u.full_name, u.job_position, u.avatar, u.email
       ORDER BY u.full_name ASC
-    `, [...unitIds, user.username]);
+    `, workspaceId ? [...unitIds, user.username, workspaceId] : [...unitIds, user.username]);
 
     console.log(`[user-team-members] User ${user.username} has ${teamMembers.length} team members from ${unitIds.length} units`);
 
@@ -55,6 +63,7 @@ export async function GET(req: NextRequest) {
         value: m.username,
         full_name: m.full_name,
         job_position: m.job_position,
+        organization: m.organization,
         avatar: m.avatar,
         email: m.email,
         units: m.units

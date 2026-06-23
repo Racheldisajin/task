@@ -22,7 +22,7 @@
 }
 
 .avatarAI {
-  background: linear-gradient(135deg, #10b981, #059669);
+  background: linear-gradient(135deg, #4c7fc4, #1e4d91);
 }
 
 .typingDots {
@@ -59,3 +59,4 @@
     transform: translateY(-6px);
   }
 }
+

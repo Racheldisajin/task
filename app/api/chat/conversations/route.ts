@@ -157,3 +157,83 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: e.message }, { status: 500 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await getSessionUser(req);
+    if (!user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+
+    const { searchParams } = new URL(req.url);
+    const convId = String(searchParams.get('convId') || '').trim();
+    const action = String(searchParams.get('action') || 'delete').trim().toLowerCase();
+    const sessionId = String(searchParams.get('sessionId') || '').trim();
+
+    if (!convId) {
+      return NextResponse.json({ success: false, error: 'convId required' }, { status: 400 });
+    }
+
+    const convRows = await query<any[]>(
+      'SELECT * FROM chat_conversations WHERE conv_id = ? LIMIT 1',
+      [convId]
+    );
+    const conv = convRows[0];
+    if (!conv) {
+      return NextResponse.json({ success: false, error: 'Conversation not found' }, { status: 404 });
+    }
+
+    const member = await query<any[]>(
+      'SELECT 1 FROM chat_members WHERE conv_id = ? AND username = ? LIMIT 1',
+      [convId, user.username]
+    );
+    if (member.length === 0) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    }
+
+    if (action === 'clear') {
+      if (sessionId) {
+        const validSession = await query<any[]>(
+          'SELECT session_id FROM chat_sessions WHERE session_id = ? AND conv_id = ? LIMIT 1',
+          [sessionId, convId]
+        ).catch(() => []);
+        if (validSession.length === 0) {
+          return NextResponse.json({ success: false, error: 'Session not found' }, { status: 404 });
+        }
+        await query('DELETE FROM chat_messages WHERE conv_id = ? AND session_id = ?', [convId, sessionId]);
+        await query(
+          `UPDATE chat_sessions
+           SET message_count = 0, last_message_at = NULL, updated_at = NOW()
+           WHERE session_id = ?`,
+          [sessionId]
+        ).catch(() => {});
+      } else {
+        await query('DELETE FROM chat_messages WHERE conv_id = ?', [convId]);
+        await query(
+          `UPDATE chat_sessions
+           SET message_count = 0, last_message_at = NULL, updated_at = NOW()
+           WHERE conv_id = ?`,
+          [convId]
+        ).catch(() => {});
+      }
+
+      await ChatModel.refreshConversationLastMessage(convId);
+      return NextResponse.json({ success: true, action: 'clear' });
+    }
+
+    await query('DELETE FROM chat_members WHERE conv_id = ? AND username = ?', [convId, user.username]);
+
+    const remainingMembers = await query<any[]>(
+      'SELECT COUNT(*) AS cnt FROM chat_members WHERE conv_id = ?',
+      [convId]
+    );
+
+    if (Number(remainingMembers[0]?.cnt || 0) === 0) {
+      await query('UPDATE chat_conversations SET is_archived = 1 WHERE conv_id = ?', [convId]);
+      await query('DELETE FROM chat_sessions WHERE conv_id = ?', [convId]).catch(() => {});
+    }
+
+    return NextResponse.json({ success: true, action: 'delete' });
+  } catch (e: any) {
+    console.error('[Chat Conversations DELETE] Error:', e);
+    return NextResponse.json({ success: false, error: e.message }, { status: 500 });
+  }
+}

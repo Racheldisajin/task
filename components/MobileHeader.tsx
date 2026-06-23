@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { LogOut, RefreshCw, UserRound } from 'lucide-react';
+import { LogOut, UserRound } from 'lucide-react';
 import styles from './MobileHeader.module.css';
 
 interface FilterTab {
@@ -46,7 +46,10 @@ export default function MobileHeader({ title, user, onLogout, filterTabs, active
           {actions ? <div className={styles.actions}>{actions}</div> : null}
 
           <button className={styles.menuBtn} onClick={() => setShowMenu((current) => !current)} title="Open profile menu">
-            <span>{user?.username || 'menu'}</span>
+            <span className={styles.menuBtnIcon}>
+              <UserRound size={15} />
+            </span>
+            <span className={styles.menuBtnText}>{user?.username || 'menu'}</span>
           </button>
 
           {showMenu ? (

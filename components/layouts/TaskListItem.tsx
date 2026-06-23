@@ -31,6 +31,7 @@ interface TaskListItemProps {
     notes?: string | null;
     brief?: string | null;
     url?: string | null;
+    asset_bundle?: string | null;
   };
   visibleColumns: string[];
   onEdit: (id: string) => void;

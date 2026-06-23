@@ -14,6 +14,14 @@ import { getDisplayName, getAvatarUrl, DEFAULT_AVATAR_URL } from '@/lib/utils';
 import { hasWorkspaceAdminAccess } from '@/lib/workspace-permissions';
 import styles from './profile.module.css';
 
+function normalizeUsernameInput(value: string) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^@+/, '')
+    .replace(/\s+/g, '');
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const { user, authChecked, toast, handleLogout, showToast, activeWorkspace, loadData, loadConfig, setActiveWorkspace } = useApp();
@@ -27,6 +35,7 @@ export default function ProfilePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [cropperSrc, setCropperSrc] = useState<string | null>(null);
   const [formData, setFormData] = useState({
+    username: '',
     full_name: '',
     email: '',
     job_position: '',
@@ -53,6 +62,7 @@ export default function ProfilePage() {
         const nextProfile = data.profile;
         setProfile(nextProfile);
         setFormData({
+          username: nextProfile.username || user?.username || '',
           full_name: nextProfile.full_name || '',
           email: nextProfile.email || '',
           job_position: nextProfile.job_position || user?.job_position || '',
@@ -82,7 +92,8 @@ export default function ProfilePage() {
   }, [authChecked, user, loadProfile]);
 
   const handleChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    const nextValue = field === 'username' ? normalizeUsernameInput(value) : value;
+    setFormData(prev => ({ ...prev, [field]: nextValue }));
   };
 
   const handleSave = async () => {
@@ -97,12 +108,22 @@ export default function ProfilePage() {
       return;
     }
 
+    const normalizedUsername = normalizeUsernameInput(formData.username || user?.username || '');
+    if (!normalizedUsername) {
+      showToast('Username is required', 'error');
+      return;
+    }
+
     try {
       setSaving(true);
+      const payload = {
+        ...formData,
+        username: normalizedUsername
+      };
       const res = await fetch('/api/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(payload)
       });
 
       const data = await res.json();
@@ -110,6 +131,7 @@ export default function ProfilePage() {
       if (data.success) {
         setProfile(data.profile);
         setFormData({
+          username: data.profile.username || '',
           full_name: data.profile.full_name || '',
           email: data.profile.email || '',
           job_position: data.profile.job_position || '',
@@ -119,6 +141,10 @@ export default function ProfilePage() {
           avatar: data.profile.avatar || ''
         });
         showToast('Profile updated successfully', 'success');
+        if (data.profile.username && data.profile.username !== user?.username) {
+          window.setTimeout(() => window.location.reload(), 450);
+          return;
+        }
         await Promise.allSettled([loadProfile(), loadConfig()]);
       } else {
         showToast(data.error || 'Failed to update profile', 'error');
@@ -133,6 +159,7 @@ export default function ProfilePage() {
   const handleCancel = () => {
     if (profile) {
       setFormData({
+        username: profile.username || user?.username || '',
         full_name: profile.full_name || '',
         email: profile.email || '',
         job_position: profile.job_position || user?.job_position || '',
@@ -349,6 +376,21 @@ export default function ProfilePage() {
                       <h2>Personal Information</h2>
                       <p className={styles.sectionHint}>Informasi ini dipakai untuk nama tampilan, notifikasi, dan profil chat.</p>
                     </div>
+                  </div>
+
+                  <div className={styles.field}>
+                    <label>
+                      <BadgeInfo size={16} />
+                      Username <span className={styles.required}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.username}
+                      onChange={e => handleChange('username', e.target.value)}
+                      placeholder="vixv"
+                      autoComplete="username"
+                    />
+                    <small>Nama login unik. Kamu juga tetap bisa login pakai email.</small>
                   </div>
                   
                   <div className={styles.field}>

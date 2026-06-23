@@ -27,6 +27,8 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState<string | null>(null);
+  const [allUsers, setAllUsers] = useState<any[]>([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
 
   const normalizeAgent = (agent: any) => ({
     ...agent,
@@ -44,6 +46,32 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
   useEffect(() => {
     loadContacts();
   }, []);
+
+  useEffect(() => {
+    // Search all users when search term is entered in contacts tab
+    if (tab === 'contacts' && search.length >= 2) {
+      searchAllUsers();
+    } else {
+      setAllUsers([]);
+    }
+  }, [search, tab]);
+
+  const searchAllUsers = async () => {
+    setSearchingUsers(true);
+    try {
+      const res = await fetch(`/api/users?search=${encodeURIComponent(search)}&limit=20`);
+      const data = await res.json();
+      if (data.success) {
+        // Filter out users that are already in contacts
+        const contactUsernames = new Set(contacts.map((c: any) => c.username));
+        const newUsers = (data.users || []).filter((u: any) => !contactUsernames.has(u.username) && u.username !== user.username);
+        setAllUsers(newUsers);
+      }
+    } catch (error) {
+      console.error('Failed to search users:', error);
+    }
+    setSearchingUsers(false);
+  };
 
   const loadContacts = async () => {
     setLoading(true);
@@ -237,12 +265,12 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
   return (
     <div className={styles.modal} onClick={e => e.target === e.currentTarget && onClose()}>
       <div className={styles.modalBox} style={{ maxWidth: 540, maxHeight: '84vh', display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden' }}>
-        <div style={{ padding: '18px 20px 14px', borderBottom: '1px solid rgba(226,232,240,0.6)', background: 'linear-gradient(135deg, rgba(124,58,237,0.06), rgba(16,185,129,0.05))' }}>
+        <div style={{ padding: '18px 20px 14px', borderBottom: '1px solid rgba(226,232,240,0.6)', background: 'linear-gradient(135deg, rgba(36,89,178,0.06), rgba(76,127,196,0.05))' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                <Sparkles size={14} color="#7c3aed" />
-                <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#7c3aed' }}>Start a conversation</span>
+                <Sparkles size={14} color="#2459b2" />
+                <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#2459b2' }}>Start a conversation</span>
               </div>
               <div className={styles.modalTitle} style={{ marginBottom: 4 }}>New Chat</div>
               <div style={{ fontSize: '0.84rem', lineHeight: 1.5, color: '#6B7280' }}>
@@ -254,9 +282,9 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
 
           <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
             {([
-              { id: 'contacts', color: '#3b82f6' },
+              { id: 'contacts', color: '#2459b2' },
               { id: 'groups', color: '#f59e0b' },
-              { id: 'ai', color: '#7c3aed' }
+              { id: 'ai', color: '#2459b2' }
             ] as const).map(t => (
               <button
                 key={t.id}
@@ -335,15 +363,15 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
                         <div style={{
                           display: 'flex', alignItems: 'center', gap: 6,
                           padding: '4px 0 8px', marginBottom: 6,
-                          borderBottom: `1.5px solid ${group.unit_color || '#7c3aed'}25`
+                          borderBottom: `1.5px solid ${group.unit_color || '#2459b2'}25`
                         }}>
                           <div style={{
                             width: 7, height: 7, borderRadius: '50%',
-                            background: group.unit_color || '#7c3aed', flexShrink: 0
+                            background: group.unit_color || '#2459b2', flexShrink: 0
                           }} />
                           <span style={{
                             fontSize: '0.75rem', fontWeight: 700,
-                            color: group.unit_color || '#7c3aed',
+                            color: group.unit_color || '#2459b2',
                             fontFamily: 'DM Sans, sans-serif', textTransform: 'capitalize'
                           }}>
                             {group.unit_name}
@@ -364,7 +392,7 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
                           >
                             <div style={{
                               width: 42, height: 42, borderRadius: '50%', flexShrink: 0,
-                              background: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+                              background: 'linear-gradient(135deg,#1e4d91,#8b5cf6)',
                               overflow: 'hidden', display: 'flex', alignItems: 'center',
                               justifyContent: 'center', color: 'white', fontWeight: 700,
                               fontSize: '0.875rem', fontFamily: 'DM Sans, sans-serif'
@@ -393,6 +421,72 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
                     );
                   })}
                 </>
+              )}
+              
+              {/* Other Users Section */}
+              {search.length >= 2 && allUsers.length > 0 && (
+                <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px dashed rgba(226,232,240,0.8)' }}>
+                  <div style={{
+                    display: 'flex', alignItems: 'center', gap: 6,
+                    padding: '4px 0 10px', marginBottom: 8,
+                  }}>
+                    <Search size={14} style={{ color: '#6B7280', flexShrink: 0 }} />
+                    <span style={{
+                      fontSize: '0.75rem', fontWeight: 700,
+                      color: '#6B7280',
+                      fontFamily: 'DM Sans, sans-serif'
+                    }}>
+                      Other Users ({allUsers.length})
+                    </span>
+                  </div>
+                  {allUsers.map(otherUser => (
+                    <button
+                      key={otherUser.username}
+                      onClick={() => startDirectChat(otherUser)}
+                      disabled={creating === otherUser.username}
+                      style={{
+                        ...cardStyle,
+                        marginBottom: 8,
+                        opacity: creating === otherUser.username ? 0.6 : 1,
+                        borderStyle: 'dashed'
+                      }}
+                      onMouseEnter={e => { e.currentTarget.style.background = '#FAFBFF'; e.currentTarget.style.borderColor = '#c7d2fe'; }}
+                      onMouseLeave={e => { e.currentTarget.style.background = 'white'; e.currentTarget.style.borderColor = 'rgba(226,232,240,0.8)'; }}
+                    >
+                      <div style={{
+                        width: 42, height: 42, borderRadius: '50%', flexShrink: 0,
+                        background: 'linear-gradient(135deg,#9CA3AF,#6B7280)',
+                        overflow: 'hidden', display: 'flex', alignItems: 'center',
+                        justifyContent: 'center', color: 'white', fontWeight: 700,
+                        fontSize: '0.875rem', fontFamily: 'DM Sans, sans-serif'
+                      }}>
+                        {otherUser.avatar ? (
+                          <img
+                            src={getAvatarUrl(otherUser.avatar)}
+                            alt={otherUser.full_name || otherUser.username}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                          />
+                        ) : getInitials(otherUser.full_name || otherUser.username)}
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#111827', fontFamily: 'DM Sans, sans-serif' }}>
+                          {otherUser.full_name || otherUser.username}
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: '#6B7280', fontFamily: 'DM Sans, sans-serif', marginTop: 2 }}>
+                          @{otherUser.username}{otherUser.job_position ? ` · ${otherUser.job_position}` : ''}
+                        </div>
+                      </div>
+                      <ChevronRight size={14} style={{ color: '#D1D5DB', flexShrink: 0 }} />
+                    </button>
+                  ))}
+                </div>
+              )}
+              
+              {search.length >= 2 && searchingUsers && (
+                <div style={{ textAlign: 'center', padding: '20px', color: '#9CA3AF', fontSize: '0.875rem' }}>
+                  Searching users...
+                </div>
               )}
             </div>
           ) : tab === 'groups' ? (
@@ -423,7 +517,7 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
                     >
                       <div style={{
                         width: 46, height: 46, borderRadius: 14, flexShrink: 0,
-                        background: group.unit_color || '#7c3aed',
+                        background: group.unit_color || '#2459b2',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         color: 'white', fontSize: '1.1rem'
                       }}>
@@ -434,7 +528,7 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
                           <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#111827', fontFamily: 'DM Sans, sans-serif' }}>
                             {group.unit_name}
                           </span>
-                          {existingChat && <span style={{ fontSize: '0.65rem', padding: '1px 6px', background: 'rgba(16,185,129,0.1)', color: '#059669', borderRadius: 999, fontWeight: 700, fontFamily: 'DM Sans, sans-serif' }}>Active</span>}
+                          {existingChat && <span style={{ fontSize: '0.65rem', padding: '1px 6px', background: 'rgba(76,127,196,0.1)', color: '#1e4d91', borderRadius: 999, fontWeight: 700, fontFamily: 'DM Sans, sans-serif' }}>Active</span>}
                           {group.is_primary && <span style={{ fontSize: '0.65rem', padding: '1px 6px', background: 'rgba(245,158,11,0.1)', color: '#d97706', borderRadius: 999, fontWeight: 700, fontFamily: 'DM Sans, sans-serif' }}>⭐ Primary</span>}
                         </div>
                         <div style={{ fontSize: '0.75rem', color: '#6B7280', fontFamily: 'DM Sans, sans-serif', marginTop: 3 }}>
@@ -459,9 +553,9 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
               ) : (
                 <div style={{ display: 'grid', gap: 12 }}>
                   {[
-                    { title: 'Personal AI', color: '#7c3aed', subtitle: 'Asisten default pribadi kamu', items: personalAgents },
-                    { title: 'User AI Agent', color: '#2563eb', subtitle: 'AI custom buatanmu sendiri', items: customAgents },
-                    { title: 'Worker AI', color: '#059669', subtitle: 'AI pemberian dari Super Admin', items: workerAgents },
+                    { title: 'Personal AI', color: '#2459b2', subtitle: 'Asisten default pribadi kamu', items: personalAgents },
+                    { title: 'User AI Agent', color: '#2459b2', subtitle: 'AI custom buatanmu sendiri', items: customAgents },
+                    { title: 'Worker AI', color: '#1e4d91', subtitle: 'AI pemberian dari Super Admin', items: workerAgents },
                   ].filter(section => section.items.length > 0).map(section => (
                     <div key={section.title}>
                       <div style={{ fontSize: '0.72rem', fontWeight: 800, color: section.color, margin: '0 0 8px 4px' }}>
@@ -473,10 +567,10 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
                           const agentKind = getAgentKind(agent);
                           const isPersonal = agentKind === 'personal';
                           const isCustom = agentKind === 'custom';
-                          const accentColor = isPersonal ? '#7c3aed' : isCustom ? '#2563eb' : '#059669';
-                          const tintColor = isPersonal ? '#FAF5FF' : isCustom ? '#EFF6FF' : '#F0FDF4';
-                          const borderColor = isPersonal ? '#e9d5ff' : isCustom ? '#bfdbfe' : '#bbf7d0';
-                          const badgeBg = isPersonal ? 'rgba(124,58,237,0.1)' : isCustom ? 'rgba(37,99,235,0.1)' : 'rgba(16,185,129,0.1)';
+                          const accentColor = isPersonal ? '#2459b2' : isCustom ? '#2459b2' : '#1e4d91';
+                          const tintColor = isPersonal ? '#FAF5FF' : isCustom ? '#EBF4F9' : '#F0FDF4';
+                          const borderColor = isPersonal ? '#e9d5ff' : isCustom ? '#b8d4e6' : '#bbf7d0';
+                          const badgeBg = isPersonal ? 'rgba(36,89,178,0.1)' : isCustom ? 'rgba(36,89,178,0.1)' : 'rgba(76,127,196,0.1)';
                           return (
                             <button
                               key={agent.agent_id}
@@ -498,10 +592,10 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
                               <div style={{
                                 width: 42, height: 42, borderRadius: '50%', flexShrink: 0,
                                 background: isPersonal
-                                  ? 'linear-gradient(135deg,#7c3aed,#a78bfa)'
+                                  ? 'linear-gradient(135deg,#2459b2,#7da5e9)'
                                   : isCustom
-                                    ? 'linear-gradient(135deg,#2563eb,#60a5fa)'
-                                    : 'linear-gradient(135deg,#10b981,#059669)',
+                                    ? 'linear-gradient(135deg,#2459b2,#143b78)'
+                                    : 'linear-gradient(135deg,#4c7fc4,#1e4d91)',
                                 overflow: 'hidden', display: 'flex', alignItems: 'center',
                                 justifyContent: 'center', color: 'white'
                               }}>
@@ -530,8 +624,8 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
                                   {!isPersonal && !isCustom && agent.access_type && (
                                     <span style={{
                                       fontSize: '0.65rem', padding: '1px 6px',
-                                      background: agent.access_type === 'subscription' ? 'rgba(245,158,11,0.12)' : agent.access_type === 'code' ? 'rgba(99,102,241,0.12)' : 'rgba(16,185,129,0.12)',
-                                      color: agent.access_type === 'subscription' ? '#d97706' : agent.access_type === 'code' ? '#6366f1' : '#059669',
+                                      background: agent.access_type === 'subscription' ? 'rgba(245,158,11,0.12)' : agent.access_type === 'code' ? 'rgba(99,102,241,0.12)' : 'rgba(76,127,196,0.12)',
+                                      color: agent.access_type === 'subscription' ? '#d97706' : agent.access_type === 'code' ? '#1e4d91' : '#1e4d91',
                                       borderRadius: 999, fontWeight: 700, fontFamily: 'DM Sans, sans-serif'
                                     }}>
                                       {agent.access_type === 'subscription' ? 'Subscription' : agent.access_type === 'code' ? 'Code' : 'Free'}
@@ -561,3 +655,5 @@ export default function NewChatModal({ user, agents, onClose, onCreated, showToa
     </div>
   );
 }
+
+

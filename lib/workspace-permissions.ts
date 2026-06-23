@@ -15,7 +15,7 @@ function normalizeSuperAdminValue(value?: string | null) {
 }
 
 const FALLBACK_SUPER_ADMIN_USERNAMES = [
-  'hazevixv-admin',
+  'superadmin',
 ];
 
 function getSuperAdminUsernames() {

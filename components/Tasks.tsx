@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CalendarDays, FileText, Link2, NotebookText, Users } from 'lucide-react';
+import { CalendarDays, Link2, NotebookText, Users } from 'lucide-react';
 import { format } from 'date-fns';
 import styles from './DataTable.module.css';
 
@@ -37,6 +37,10 @@ function preview(value?: string | null, max = 88) {
   return value.length > max ? `${value.slice(0, max)}...` : value;
 }
 
+function countLines(value?: string | null) {
+  return value ? value.split('\n').map((line) => line.trim()).filter(Boolean).length : 0;
+}
+
 function priorityClass(priority: string, classes: Record<string, string>) {
   switch (priority) {
     case 'Urgent':
@@ -69,7 +73,7 @@ export default function Tasks({ tasks, onEdit, onDelete, currentUser, activeFilt
         <div className={styles.filterBar}>
           <div className={styles.titleGroup}>
             <h2>All Tasks</h2>
-            <p>Kelola task, progress, brief, dan deadline tanpa kehilangan detail penting.</p>
+            <p>Kelola task, progress, dokumentasi, dan deadline tanpa kehilangan detail penting.</p>
           </div>
         </div>
         <div className={styles.emptyState}>
@@ -104,7 +108,7 @@ export default function Tasks({ tasks, onEdit, onDelete, currentUser, activeFilt
       <div className={styles.filterBar}>
         <div className={styles.titleGroup}>
           <h2>All Tasks</h2>
-          <p>Kelola task, progress, brief, dan deadline tanpa kehilangan detail penting.</p>
+          <p>Kelola task, progress, dokumentasi, dan deadline tanpa kehilangan detail penting.</p>
         </div>
         <div className={styles.filterButtons}>
           {assigneeFilter.map((filter) => (
@@ -151,12 +155,12 @@ export default function Tasks({ tasks, onEdit, onDelete, currentUser, activeFilt
                         <td className={styles.primaryCell}>
                           <div className={styles.primaryTitle}>{task.task_name}</div>
                           <div className={styles.previewText}>
-                            {preview(task.brief || task.notes || 'Belum ada brief atau notes.')}
+                            {preview(task.asset_bundle || task.brief || task.notes || task.accounts || 'Belum ada dokumentasi.')}
                           </div>
-                          {task.url ? (
+                          {task.asset_bundle || task.url || task.accounts ? (
                             <div className={styles.inlineMeta}>
                               <Link2 size={14} />
-                              {task.url.split('\n').filter(Boolean).length} link
+                              {countLines(task.asset_bundle || task.url || task.accounts)} item docs
                             </div>
                           ) : null}
                         </td>
@@ -270,16 +274,12 @@ export default function Tasks({ tasks, onEdit, onDelete, currentUser, activeFilt
                   <div className={styles.stack} style={{ marginTop: 14 }}>
                     <div className={styles.inlineMeta}>
                       <NotebookText size={14} />
-                      {preview(task.notes || 'Belum ada notes.', 70)}
+                      {preview(task.asset_bundle || task.notes || task.accounts || 'Belum ada dokumentasi.', 70)}
                     </div>
-                    <div className={styles.inlineMeta}>
-                      <FileText size={14} />
-                      {preview(task.brief || 'Belum ada brief.', 70)}
-                    </div>
-                    {task.url ? (
+                    {task.asset_bundle || task.url || task.accounts ? (
                       <div className={styles.inlineMeta}>
                         <Link2 size={14} />
-                        {task.url.split('\n').filter(Boolean).length} link attached
+                        {countLines(task.asset_bundle || task.url || task.accounts)} item docs attached
                       </div>
                     ) : null}
                     <div className={styles.metric}>

@@ -258,7 +258,7 @@ export default function MessageRenderer({ content, msgType = 'text', metadata, v
   // Chart rendering
   if (msgType === 'chart' && metadata?.chartData) {
     const chartData = metadata.chartData;
-    const colors = chartData.colors || ['#7C3AED', '#10B981', '#F59E0B', '#EF4444', '#3B82F6'];
+    const colors = chartData.colors || ['#7C3AED', '#10B981', '#F59E0B', '#EF4444', '#4a7ba5'];
 
     return (
       <div className={styles.chartContainer}>

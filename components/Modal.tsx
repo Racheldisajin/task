@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Briefcase, CalendarDays, CheckCheck, FolderOpen, Target, UserRound, Users, X, Sparkles, Wand2, Undo2, Redo2, Minimize2, GitBranch } from 'lucide-react';
+import { Briefcase, CalendarDays, CheckCheck, FolderOpen, Link2, NotebookText, Search, Target, UserRound, Users, X, Sparkles, Wand2, Undo2, Redo2, Minimize2, GitBranch } from 'lucide-react';
 import ExpandableTextarea from './ExpandableTextarea';
 import WorkflowTimeline from './projects/WorkflowTimeline';
 import styles from './Modal.module.css';
+import { composeAssetBundle } from '@/lib/documentation';
 
 interface ModalProps {
   type: 'task' | 'project';
@@ -18,12 +19,42 @@ interface ModalProps {
   onMinimize?: () => void;
 }
 
+type TeamMemberOption = {
+  username: string;
+  fullName?: string;
+  jobPosition?: string;
+  organization?: string;
+  unitName?: string;
+  sharedUnits: string[];
+  teamRole?: string;
+};
+
 function splitCsv(value?: string | null) {
   if (!value) return [];
   return value
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+function readAssetBundle(source: any) {
+  return composeAssetBundle({
+    asset_bundle: source?.asset_bundle,
+    notes: source?.notes,
+    url: source?.url,
+    accounts: source?.accounts,
+    brief: source?.brief
+  });
+}
+
+function buildDocumentationBundle(data: any) {
+  return composeAssetBundle({
+    asset_bundle: data?.asset_bundle,
+    notes: data?.notes,
+    url: data?.url,
+    accounts: data?.accounts,
+    brief: data?.brief
+  });
 }
 
 export default function Modal({
@@ -46,6 +77,7 @@ export default function Modal({
   const [activeTab, setActiveTab] = useState<'details' | 'workflow'>('details');
   const [workflow, setWorkflow] = useState<any>(null);
   const [workflowLoading, setWorkflowLoading] = useState(false);
+  const [assigneeSearch, setAssigneeSearch] = useState('');
 
   const isTask = type === 'task';
   const isProject = type === 'project';
@@ -60,26 +92,66 @@ export default function Modal({
       // If it's an object, extract the username/value
       return member.value || member.username || member;
     });
+    }, [config]);
+  const teamMembers = useMemo<TeamMemberOption[]>(() => {
+    return (config?.team || [])
+      .map((member: any) => {
+        if (!member) return null;
+        if (typeof member === 'string') {
+          return {
+            username: member,
+            fullName: member,
+            jobPosition: '',
+            organization: '',
+            unitName: '',
+            sharedUnits: [],
+            teamRole: ''
+          };
+        }
+
+        const username = member?.value || member?.username || '';
+        if (!username) return null;
+
+        return {
+          username,
+          fullName: member.full_name || member.fullName || username,
+          jobPosition: member.job_position || '',
+          organization: member.organization || '',
+          unitName: member.unit_name || member.job_position || member.organization || '',
+          sharedUnits: splitCsv(member.shared_units || ''),
+          teamRole: member.team_role || ''
+        };
+      })
+      .filter(Boolean) as TeamMemberOption[];
   }, [config]);
   const teamMemberMeta = useMemo(() => {
-    const map = new Map<string, { fullName?: string; jobPosition?: string }>();
-    for (const member of config?.team || []) {
-      if (typeof member === 'string') continue;
-      const key = member?.value || member?.username;
-      if (!key) continue;
-      map.set(key, {
-        fullName: member.full_name,
-        jobPosition: member.job_position
-      });
+    const map = new Map<string, TeamMemberOption>();
+    for (const member of teamMembers) {
+      map.set(member.username, member);
     }
     return map;
-  }, [config]);
+  }, [teamMembers]);
   const projectOptions = useMemo(
     () => config?.projectOptions || (config?.projects || []).map((projectId: string) => ({
       project_id: projectId,
       project_name: projectId
     })),
     [config]
+  );
+  const categoryOptions = useMemo(() => {
+    return (config?.categories || []).map((category: any) => {
+      if (typeof category === 'string') {
+        return { value: category, tag: '' };
+      }
+      return {
+        value: category.value,
+        tag: category.tag || ''
+      };
+    });
+  }, [config]);
+  const selectedCategoryMeta = useMemo(
+    () => categoryOptions.find((category: { value: string; tag: string }) => category.value === formData.category) || null,
+    [categoryOptions, formData.category]
   );
 
   // Draft key for localStorage
@@ -141,12 +213,14 @@ export default function Modal({
       ? data.tasks.find((task: any) => task.task_id === editId)
       : data.projects.find((project: any) => project.project_id === editId);
   }, [data.projects, data.tasks, editId, isTask]);
+  const sourceAssetBundle = useMemo(() => readAssetBundle(sourceItem), [sourceItem]);
 
   useEffect(() => {
     // Try to load draft first
     const draft = loadDraft();
     
     if (sourceItem) {
+      const sourceAssetBundle = readAssetBundle(sourceItem);
       const initialData = isTask
         ? {
             task_name: sourceItem.task_name,
@@ -158,7 +232,9 @@ export default function Modal({
             due_date: sourceItem.due_date ? sourceItem.due_date.split('T')[0] : '',
             notes: sourceItem.notes || '',
             url: sourceItem.url || '',
-            brief: sourceItem.brief || ''
+            accounts: sourceItem.accounts || '',
+            brief: sourceItem.brief || '',
+            asset_bundle: sourceAssetBundle
           }
         : {
             project_name: sourceItem.project_name,
@@ -168,7 +244,9 @@ export default function Modal({
             status: sourceItem.status,
             notes: sourceItem.notes || '',
             url: sourceItem.url || '',
-            brief: sourceItem.brief || ''
+            accounts: sourceItem.accounts || '',
+            brief: sourceItem.brief || '',
+            asset_bundle: sourceAssetBundle
           };
       
       // Use draft if available, otherwise use source data
@@ -190,7 +268,9 @@ export default function Modal({
           due_date: '',
           notes: '',
           url: '',
-          brief: ''
+          accounts: '',
+          brief: '',
+          asset_bundle: ''
         }
       : {
           project_name: '',
@@ -200,7 +280,9 @@ export default function Modal({
           status: 'Planning',
           notes: '',
           url: '',
-          brief: ''
+          accounts: '',
+          brief: '',
+          asset_bundle: ''
         };
 
     const normalizedInitialValues = initialValues
@@ -228,10 +310,11 @@ export default function Modal({
     setHistoryIndex(0);
   }, [baseTeamOptions, config, currentUser, initialValues, isTask, projectOptions, sourceItem]);
 
-  const briefChanged = Boolean(
+  const currentAssetBundle = useMemo(() => buildDocumentationBundle(formData), [formData]);
+  const assetBundleChanged = Boolean(
     editId &&
       sourceItem &&
-      (formData.brief || '') !== ((sourceItem.brief as string | undefined) || '')
+      currentAssetBundle !== sourceAssetBundle
   );
 
   // Load workflow for existing projects
@@ -315,10 +398,162 @@ export default function Modal({
     if (!meta?.fullName) return member;
     return meta.fullName === member ? meta.fullName : `${meta.fullName} (@${member})`;
   };
+  const currentUnitName = useMemo(() => {
+    const currentMeta = currentUser ? teamMemberMeta.get(currentUser) : null;
+    return currentMeta?.unitName || currentMeta?.jobPosition || currentMeta?.organization || '';
+  }, [currentUser, teamMemberMeta]);
+  const focusUnitNames = useMemo(() => {
+    const focusUsernames = [currentUser, formData.owner, ...selectedAssignees].filter(Boolean) as string[];
+    const units = new Set<string>();
+
+    for (const username of focusUsernames) {
+      const meta = teamMemberMeta.get(username);
+      const primaryUnit = meta?.unitName || meta?.jobPosition || meta?.organization || '';
+      if (primaryUnit) {
+        units.add(primaryUnit);
+      }
+      meta?.sharedUnits?.forEach((unit) => {
+        if (unit) units.add(unit);
+      });
+    }
+
+    if (currentUnitName) units.add(currentUnitName);
+    return Array.from(units);
+  }, [currentUnitName, currentUser, formData.owner, selectedAssignees, teamMemberMeta]);
+  const groupedTeamOptions = useMemo(() => {
+    const allUsernames = Array.from(new Set(teamOptions));
+    const members = allUsernames
+      .map((username) => {
+        const meta = teamMemberMeta.get(username);
+        const unitName = meta?.unitName || meta?.jobPosition || meta?.organization || 'Workspace';
+        const sharedUnits = meta?.sharedUnits || [];
+        const selected = selectedAssignees.includes(username);
+        const isCurrentUser = username === currentUser;
+        const isOwner = username === formData.owner;
+        const directMatch = focusUnitNames.includes(unitName);
+        const relatedMatch = sharedUnits.some((unit) => focusUnitNames.includes(unit));
+
+        return {
+          username,
+          meta,
+          unitName,
+          sharedUnits,
+          selected,
+          isCurrentUser,
+          isOwner,
+          directMatch,
+          relatedMatch
+        };
+      })
+      .sort((a, b) => {
+        const score = (item: typeof members[number]) => {
+          if (item.isCurrentUser) return 0;
+          if (item.isOwner) return 1;
+          if (item.selected) return 2;
+          if (item.directMatch) return 3;
+          if (item.relatedMatch) return 4;
+          return 5;
+        };
+
+        const scoreDiff = score(a) - score(b);
+        if (scoreDiff !== 0) return scoreDiff;
+
+        const unitDiff = a.unitName.localeCompare(b.unitName);
+        if (unitDiff !== 0) return unitDiff;
+
+        return getMemberLabel(a.username).localeCompare(getMemberLabel(b.username));
+      });
+
+    const grouped = new Map<string, { key: string; label: string; rank: number; members: typeof members }>();
+    for (const member of members) {
+      const key = member.unitName || 'Workspace';
+      const rank = member.isCurrentUser || member.isOwner || member.selected
+        ? 0
+        : member.directMatch
+          ? 1
+          : member.relatedMatch
+            ? 2
+            : 3;
+      const existing = grouped.get(key);
+      if (!existing) {
+        grouped.set(key, {
+          key,
+          label: key,
+          rank,
+          members: [member]
+        });
+      } else {
+        existing.members.push(member);
+        existing.rank = Math.min(existing.rank, rank);
+      }
+    }
+
+    return Array.from(grouped.values()).sort((a, b) => {
+      const rankDiff = a.rank - b.rank;
+      if (rankDiff !== 0) return rankDiff;
+      return a.label.localeCompare(b.label);
+    });
+  }, [currentUser, formData.owner, focusUnitNames, getMemberLabel, selectedAssignees, teamMemberMeta, teamOptions]);
+  const orderedTeamUsernames = useMemo(() => {
+    return groupedTeamOptions.flatMap((group) => group.members.map((member) => member.username));
+  }, [groupedTeamOptions]);
+  const filteredTeamGroups = useMemo(() => {
+    const term = assigneeSearch.trim().toLowerCase();
+    if (!term) return groupedTeamOptions;
+
+    return groupedTeamOptions
+      .map((group) => {
+        const members = group.members.filter((member) => {
+          const meta = teamMemberMeta.get(member.username);
+          const haystack = [
+            member.username,
+            meta?.fullName || '',
+            meta?.unitName || '',
+            meta?.jobPosition || '',
+            meta?.organization || '',
+            ...(meta?.sharedUnits || [])
+          ].join(' ').toLowerCase();
+          return haystack.includes(term);
+        });
+
+        return members.length > 0 ? { ...group, members } : null;
+      })
+      .filter(Boolean) as typeof groupedTeamOptions;
+  }, [assigneeSearch, groupedTeamOptions, teamMemberMeta]);
+  const getGroupHeadingLabel = (groupKey: string) => {
+    const current = teamMemberMeta.get(currentUser || '');
+    const currentLabel = current?.unitName || current?.jobPosition || '';
+    if (groupKey === currentLabel) {
+      return `Divisi kamu / ${groupKey}`;
+    }
+    const ownerMeta = formData.owner ? teamMemberMeta.get(formData.owner) : null;
+    const ownerLabel = ownerMeta?.unitName || ownerMeta?.jobPosition || '';
+    if (groupKey === ownerLabel && groupKey !== currentLabel) {
+      return `Divisi pemilik / ${groupKey}`;
+    }
+    return groupKey;
+  };
+
+  function getGroupHeading(groupKey: string) {
+    const current = teamMemberMeta.get(currentUser || '');
+    const currentLabel = current?.jobPosition || current?.unitName || '';
+    if (groupKey === currentLabel) {
+      return `Divisi kamu • ${groupKey}`;
+    }
+    const ownerMeta = formData.owner ? teamMemberMeta.get(formData.owner) : null;
+    const ownerLabel = ownerMeta?.jobPosition || ownerMeta?.unitName || '';
+    if (groupKey === ownerLabel && groupKey !== currentLabel) {
+      return `Divisi pemilik • ${groupKey}`;
+    }
+    return groupKey;
+  }
 
   const setField = (name: string, value: string | string[]) => {
     setFormData((current: any) => {
       const next = { ...current, [name]: value };
+      if (['notes', 'url', 'accounts', 'brief', 'asset_bundle'].includes(name)) {
+        next.asset_bundle = buildDocumentationBundle({ ...next, asset_bundle: '' });
+      }
       // Save to history for undo/redo
       setHistory((prev) => [...prev.slice(0, historyIndex + 1), next]);
       setHistoryIndex((prev) => prev + 1);
@@ -410,6 +645,7 @@ export default function Modal({
       if (result.success) {
         // Apply all fields from AI
         const newFormData = { ...formData, ...result.result };
+        newFormData.asset_bundle = buildDocumentationBundle({ ...newFormData, asset_bundle: '' });
         setFormData(newFormData);
         setHistory((prev) => [...prev.slice(0, historyIndex + 1), newFormData]);
         setHistoryIndex((prev) => prev + 1);
@@ -460,6 +696,7 @@ export default function Modal({
 
     const submitData = {
       ...formData,
+      asset_bundle: buildDocumentationBundle(formData),
       assignees: selectedAssignees.join(', '),
       owner: isTask ? undefined : formData.owner || selectedAssignees[0] || currentUser || ''
     };
@@ -490,7 +727,7 @@ export default function Modal({
             <h2>{title}</h2>
             <p>{subtitle}</p>
           </div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <div className={styles.headerActions}>
             <button
               type="button"
               className={styles.aiBtn}
@@ -536,65 +773,24 @@ export default function Modal({
 
         {/* Tabs for Project Modal */}
         {showWorkflowTab && (
-          <div style={{
-            display: 'flex',
-            gap: 8,
-            padding: '0 24px',
-            borderBottom: '1px solid rgba(226,232,240,0.8)',
-            background: '#F9FAFB'
-          }}>
+          <div className={styles.tabs}>
             <button
               type="button"
+              className={`${styles.tabBtn} ${activeTab === 'details' ? styles.tabBtnActive : ''}`}
               onClick={() => setActiveTab('details')}
-              style={{
-                padding: '12px 16px',
-                background: 'none',
-                border: 'none',
-                borderBottom: activeTab === 'details' ? '2px solid #7c3aed' : '2px solid transparent',
-                color: activeTab === 'details' ? '#7c3aed' : '#6B7280',
-                fontWeight: activeTab === 'details' ? 700 : 600,
-                fontSize: '0.875rem',
-                cursor: 'pointer',
-                fontFamily: 'DM Sans, sans-serif',
-                transition: 'all 150ms',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6
-              }}
             >
               <Briefcase size={14} />
               Project Details
             </button>
             <button
               type="button"
+              className={`${styles.tabBtn} ${activeTab === 'workflow' ? styles.tabBtnActive : ''}`}
               onClick={() => setActiveTab('workflow')}
-              style={{
-                padding: '12px 16px',
-                background: 'none',
-                border: 'none',
-                borderBottom: activeTab === 'workflow' ? '2px solid #7c3aed' : '2px solid transparent',
-                color: activeTab === 'workflow' ? '#7c3aed' : '#6B7280',
-                fontWeight: activeTab === 'workflow' ? 700 : 600,
-                fontSize: '0.875rem',
-                cursor: 'pointer',
-                fontFamily: 'DM Sans, sans-serif',
-                transition: 'all 150ms',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6
-              }}
             >
               <GitBranch size={14} />
               Workflow
               {workflow && workflow.stages && (
-                <span style={{
-                  padding: '2px 8px',
-                  background: 'rgba(124,58,237,0.1)',
-                  color: '#7c3aed',
-                  borderRadius: 999,
-                  fontSize: '0.75rem',
-                  fontWeight: 700
-                }}>
+                <span className={styles.tabCount}>
                   {workflow.progress}%
                 </span>
               )}
@@ -602,7 +798,7 @@ export default function Modal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className={styles.form}>
           {activeTab === 'details' ? (
           <div className={styles.body}>
             {isTask ? (
@@ -662,21 +858,47 @@ export default function Modal({
                       <span>Pilih satu atau lebih anggota team</span>
                       <strong>{selectedAssignees.length} selected</strong>
                     </div>
-                    <div className={styles.optionGrid}>
-                      {teamOptions.map((member: string) => {
-                        const active = selectedAssignees.includes(member);
-                        return (
-                          <button
-                            key={member}
-                            type="button"
-                            className={`${styles.optionChip} ${active ? styles.optionChipActive : ''}`}
-                            onClick={() => toggleAssignee(member)}
-                          >
-                            <Users size={14} />
-                            <span>{getMemberLabel(member)}</span>
-                          </button>
-                        );
-                      })}
+                    <div className={styles.searchRow}>
+                      <div className={styles.searchInputWrap}>
+                        <Search size={14} />
+                        <input
+                          type="text"
+                          value={assigneeSearch}
+                          onChange={(event) => setAssigneeSearch(event.target.value)}
+                          placeholder="Cari nama, username, atau divisi..."
+                        />
+                      </div>
+                      {assigneeSearch ? (
+                        <button type="button" className={styles.searchClearBtn} onClick={() => setAssigneeSearch('')}>
+                          Clear
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className={styles.groupStack}>
+                      {filteredTeamGroups.map((group) => (
+                        <div key={group.key} className={styles.groupBlock}>
+                          <div className={styles.groupHeader}>
+                            <span>{getGroupHeadingLabel(group.label)}</span>
+                            <strong>{group.members.length}</strong>
+                          </div>
+                          <div className={styles.optionGrid}>
+                            {group.members.map((member) => {
+                              const active = selectedAssignees.includes(member.username);
+                              return (
+                                <button
+                                  key={member.username}
+                                  type="button"
+                                  className={`${styles.optionChip} ${active ? styles.optionChipActive : ''}`}
+                                  onClick={() => toggleAssignee(member.username)}
+                                >
+                                  <Users size={14} />
+                                  <span>{getMemberLabel(member.username)}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -739,24 +961,41 @@ export default function Modal({
                 </div>
 
                 <div className={styles.grid2}>
-                  <div className={styles.formGroup}>
-                    <label>Category</label>
-                    <div className={styles.inputWrap}>
-                      <FolderOpen size={16} />
+                <div className={styles.formGroup}>
+                  <label>Project Category</label>
+                  <div className={styles.inputWrap}>
+                    <FolderOpen size={16} />
                       <select
                         name="category"
                         value={formData.category || ''}
                         onChange={(event) => setField('category', event.target.value)}
                         required
                       >
-                        {(config?.categories || []).map((category: any) => {
-                          const categoryValue = typeof category === 'string' ? category : category.value;
+                        {categoryOptions.map((category: any) => {
+                          const categoryValue = category.value;
+                          const categoryTag = category.tag;
                           return (
-                            <option key={categoryValue} value={categoryValue}>{categoryValue}</option>
+                            <option key={categoryValue} value={categoryValue}>
+                              {categoryValue}{categoryTag ? ` · ${categoryTag}` : ''}
+                            </option>
                           );
                         })}
                       </select>
                     </div>
+                    {selectedCategoryMeta?.tag ? (
+                      <div style={{ marginTop: 8, display: 'flex', justifyContent: 'flex-end' }}>
+                        <span style={{
+                          padding: '4px 9px',
+                          borderRadius: 999,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          background: 'rgba(59, 130, 246, 0.1)',
+                          color: '#2563eb'
+                        }}>
+                          {selectedCategoryMeta.tag}
+                        </span>
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className={styles.formGroup}>
@@ -769,7 +1008,7 @@ export default function Modal({
                         onChange={(event) => handleOwnerChange(event.target.value)}
                       >
                         <option value="">Select owner</option>
-                        {teamOptions.map((member: string) => (
+                        {orderedTeamUsernames.map((member: string) => (
                           <option key={member} value={member}>{getMemberLabel(member)}</option>
                         ))}
                       </select>
@@ -784,21 +1023,47 @@ export default function Modal({
                       <span>Owner otomatis ikut assignees jika belum terpilih</span>
                       <strong>{selectedAssignees.length} selected</strong>
                     </div>
-                    <div className={styles.optionGrid}>
-                      {teamOptions.map((member: string) => {
-                        const active = selectedAssignees.includes(member);
-                        return (
-                          <button
-                            key={member}
-                            type="button"
-                            className={`${styles.optionChip} ${active ? styles.optionChipActive : ''}`}
-                            onClick={() => toggleAssignee(member)}
-                          >
-                            <Users size={14} />
-                            <span>{getMemberLabel(member)}</span>
-                          </button>
-                        );
-                      })}
+                    <div className={styles.searchRow}>
+                      <div className={styles.searchInputWrap}>
+                        <Search size={14} />
+                        <input
+                          type="text"
+                          value={assigneeSearch}
+                          onChange={(event) => setAssigneeSearch(event.target.value)}
+                          placeholder="Cari nama, username, atau divisi..."
+                        />
+                      </div>
+                      {assigneeSearch ? (
+                        <button type="button" className={styles.searchClearBtn} onClick={() => setAssigneeSearch('')}>
+                          Clear
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className={styles.groupStack}>
+                      {filteredTeamGroups.map((group) => (
+                        <div key={group.key} className={styles.groupBlock}>
+                          <div className={styles.groupHeader}>
+                            <span>{getGroupHeadingLabel(group.label)}</span>
+                            <strong>{group.members.length}</strong>
+                          </div>
+                          <div className={styles.optionGrid}>
+                            {group.members.map((member) => {
+                              const active = selectedAssignees.includes(member.username);
+                              return (
+                                <button
+                                  key={member.username}
+                                  type="button"
+                                  className={`${styles.optionChip} ${active ? styles.optionChipActive : ''}`}
+                                  onClick={() => toggleAssignee(member.username)}
+                                >
+                                  <Users size={14} />
+                                  <span>{getMemberLabel(member.username)}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -843,11 +1108,12 @@ export default function Modal({
             )}
 
             <ExpandableTextarea
-              label="Notes"
+              label="Notes / Documentation"
               value={formData.notes || ''}
               onChange={(value) => setField('notes', value)}
-              placeholder="Tambahkan konteks, blockers, atau detail penting."
-              rows={3}
+              placeholder="Tulis konteks, catatan, blocker, atau dokumentasi singkat di sini."
+              rows={4}
+              icon={<NotebookText size={16} />}
               aiEnhanceButton={
                 <button
                   type="button"
@@ -863,11 +1129,12 @@ export default function Modal({
             />
 
             <ExpandableTextarea
-              label="URL / Lampiran"
+              label="URLs / Lampiran"
               value={formData.url || ''}
               onChange={(value) => setField('url', value)}
               placeholder="Pisahkan beberapa link dengan baris baru."
-              rows={2}
+              rows={3}
+              icon={<Link2 size={16} />}
               aiEnhanceButton={
                 <button
                   type="button"
@@ -883,7 +1150,28 @@ export default function Modal({
             />
 
             <ExpandableTextarea
-              label={`Brief / Revisi ${briefChanged ? '(version akan bertambah)' : ''}`}
+              label="Accounts"
+              value={formData.accounts || ''}
+              onChange={(value) => setField('accounts', value)}
+              placeholder="Contoh:\nAdmin | admin@example.com | password\nEditor | editor@example.com | password"
+              rows={4}
+              icon={<Users size={16} />}
+              aiEnhanceButton={
+                <button
+                  type="button"
+                  className={styles.aiEnhanceBtn}
+                  onClick={() => handleAIEnhance('accounts')}
+                  disabled={aiLoading === 'accounts'}
+                  title="AI Enhance - Suggest account documentation"
+                >
+                  <Sparkles size={12} />
+                  {aiLoading === 'accounts' ? 'Enhancing...' : 'AI Enhance'}
+                </button>
+              }
+            />
+
+            <ExpandableTextarea
+              label={`Brief / Revisi ${assetBundleChanged ? '(version akan bertambah)' : ''}`}
               value={formData.brief || ''}
               onChange={(value) => setField('brief', value)}
               placeholder="Tulis brief utama, acceptance criteria, atau ringkasan revisi."
@@ -902,10 +1190,14 @@ export default function Modal({
                 </button>
               }
             />
+
+            <div style={{ marginTop: 8, fontSize: 12, color: '#6366f1', fontWeight: 600 }}>
+              Documentation bundle is generated automatically from Notes, URLs, Accounts, and Brief.
+            </div>
           </div>
           ) : (
           /* Workflow Tab */
-          <div className={styles.body} style={{ padding: 0, maxHeight: '70vh', overflowY: 'auto' }}>
+          <div className={styles.workflowBody}>
             {workflowLoading ? (
               <div style={{ padding: 40, textAlign: 'center', color: '#9CA3AF' }}>
                 <div style={{ marginBottom: 12 }}>Loading workflow...</div>
@@ -980,7 +1272,7 @@ export default function Modal({
                         color: formData.priority === 'Urgent' ? '#ef4444' : formData.priority === 'High' ? '#f97316' : '#7c3aed',
                         task_id: editId,
                         project_id: formData.project_id,
-                        description: `${formData.status} • ${formData.priority} • ${formData.progress}`
+                        description: `${formData.status} · ${formData.priority} · ${formData.progress}`
                       })
                     });
                     alert('Added to Calendar!');

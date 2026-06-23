@@ -28,7 +28,16 @@ function normalizeKey(value?: string | null) {
 }
 
 function isExplicitSuperAdminUsername(username?: string | null) {
-  return normalizeKey(username) === 'hazevixv-admin';
+  const configured = String(
+    process.env.PLATFORM_SUPER_ADMIN_USERNAMES ||
+    process.env.PLATFORM_SUPER_ADMIN_USERNAME ||
+    'superadmin'
+  )
+    .split(',')
+    .map((item) => normalizeKey(item))
+    .filter(Boolean);
+
+  return configured.includes(normalizeKey(username));
 }
 
 export interface Session extends RowDataPacket {
@@ -43,9 +52,24 @@ export class AuthModel {
   // Login user
   static async login(username: string, password: string): Promise<{ success: boolean; user?: User; token?: string; error?: string }> {
     try {
+      const identity = String(username || '').trim();
       const users = await query<User[]>(
-        'SELECT * FROM users WHERE username = ? AND is_active = TRUE',
-        [username]
+        `SELECT *
+         FROM users
+         WHERE is_active = TRUE
+           AND (
+             username = ?
+             OR LOWER(username) = LOWER(?)
+             OR LOWER(email) = LOWER(?)
+           )
+         ORDER BY CASE
+           WHEN username = ? THEN 0
+           WHEN LOWER(username) = LOWER(?) THEN 1
+           WHEN LOWER(email) = LOWER(?) THEN 2
+           ELSE 3
+         END
+         LIMIT 1`,
+        [identity, identity, identity, identity, identity, identity]
       );
 
       if (users.length === 0) {

@@ -19,7 +19,7 @@ echo ========================================
 echo SERVER IS STARTING...
 echo ========================================
 echo.
-echo Open browser: http://localhost:3005/chat
+echo Open browser: http://localhost:5001/chat
 echo Press Ctrl+C to stop server
 echo.
 

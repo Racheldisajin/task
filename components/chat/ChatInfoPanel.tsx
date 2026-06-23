@@ -13,6 +13,39 @@ function getInitials(name: string) {
   return name?.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || '?';
 }
 
+function getChatTheme(type?: string | null) {
+  if (type === 'ai_personal') {
+    return {
+      accent: '#6d63d9',
+      accentDark: '#4d47a8',
+      accentSoft: 'rgba(109,99,217,0.14)',
+      gradient: 'linear-gradient(135deg,#7a72e8,#4d47a8)',
+    };
+  }
+  if (type === 'ai_agent') {
+    return {
+      accent: '#3f9cab',
+      accentDark: '#2d7280',
+      accentSoft: 'rgba(63,156,171,0.14)',
+      gradient: 'linear-gradient(135deg,#57b1c0,#2d7280)',
+    };
+  }
+  if (type === 'group') {
+    return {
+      accent: '#b8893c',
+      accentDark: '#8b6427',
+      accentSoft: 'rgba(184,137,60,0.14)',
+      gradient: 'linear-gradient(135deg,#d0a15a,#8b6427)',
+    };
+  }
+  return {
+    accent: '#2459b2',
+    accentDark: '#143b78',
+    accentSoft: 'rgba(36,89,178,0.12)',
+    gradient: 'linear-gradient(135deg,#2459b2,#143b78)',
+  };
+}
+
 interface ChatInfoPanelProps {
   conv: any;
   user: any;
@@ -23,6 +56,7 @@ interface ChatInfoPanelProps {
   onClearChat: () => void;
   onDeleteChat: () => void;
   onMuteToggle: () => void;
+  onSearch?: () => void;
   isMuted: boolean;
   showToast: (msg: string, type: 'success' | 'error' | 'info') => void;
   getConvDisplayName: (conv: any) => string;
@@ -32,7 +66,7 @@ type InfoTab = 'info' | 'media' | 'starred' | 'pinned';
 
 export default function ChatInfoPanel({
   conv, user, pinnedMsgs, starredMsgs, messages,
-  onClose, onClearChat, onDeleteChat, onMuteToggle, isMuted,
+  onClose, onClearChat, onDeleteChat, onMuteToggle, onSearch, isMuted,
   showToast, getConvDisplayName
 }: ChatInfoPanelProps) {
   const [tab, setTab] = useState<InfoTab>('info');
@@ -46,6 +80,7 @@ export default function ChatInfoPanel({
   const isGroup = conv.type === 'group';
   const isSelf = conv._isSelf;
   const name = getConvDisplayName(conv);
+  const theme = getChatTheme(conv.type);
 
   const avatarSrc = conv.direct_avatar || conv.agent_avatar || conv.avatar || conv.owner_avatar;
 
@@ -78,11 +113,7 @@ export default function ChatInfoPanel({
   const starredList = messages.filter(m => starredMsgs.has(m.msg_id));
   const pinnedList = messages.filter(m => pinnedMsgs.has(m.msg_id));
 
-  const bgGradient = isAI
-    ? 'linear-gradient(135deg, #10b981, #059669)'
-    : isGroup
-      ? 'linear-gradient(135deg, #f59e0b, #d97706)'
-      : 'linear-gradient(135deg, #7c3aed, #6366f1)';
+  const bgGradient = theme.gradient;
 
   return (
     <div style={{
@@ -143,7 +174,7 @@ export default function ChatInfoPanel({
               <button style={{
                 position: 'absolute', bottom: 2, right: 2,
                 width: 28, height: 28, borderRadius: '50%',
-                background: '#7c3aed', border: '2px solid white',
+                background: theme.accent, border: '2px solid white',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 cursor: 'pointer', color: 'white',
               }}>
@@ -169,7 +200,7 @@ export default function ChatInfoPanel({
               />
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={() => setEditMode(false)} style={{ flex: 1, padding: '9px', border: '1px solid rgba(226,232,240,0.7)', borderRadius: 10, background: 'white', color: '#374151', fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
-                <button onClick={saveProfile} disabled={saving} style={{ flex: 1, padding: '9px', border: 'none', borderRadius: 10, background: 'linear-gradient(135deg,#7c3aed,#6366f1)', color: 'white', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                <button onClick={saveProfile} disabled={saving} style={{ flex: 1, padding: '9px', border: 'none', borderRadius: 10, background: theme.gradient, color: 'white', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                   {saving ? <Loader2 size={14} style={{ animation: 'spin 800ms linear infinite' }} /> : <Check size={14} />} Save
                 </button>
               </div>
@@ -185,7 +216,7 @@ export default function ChatInfoPanel({
               )}
               {isSelf && (
                 <button onClick={() => { setEditName(conv.full_name || name); setEditBio(conv.bio || ''); setEditMode(true); }}
-                  style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 16px', border: '1px solid rgba(124,58,237,0.3)', borderRadius: 20, background: 'rgba(124,58,237,0.06)', color: '#7c3aed', fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
+                  style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 16px', border: `1px solid ${theme.accentSoft}`, borderRadius: 20, background: theme.accentSoft, color: theme.accentDark, fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>
                   <Edit2 size={13} /> Edit Profile
                 </button>
               )}
@@ -199,8 +230,8 @@ export default function ChatInfoPanel({
             <button key={t} onClick={() => setTab(t)} style={{
               flex: 1, padding: '12px 4px', border: 'none', background: 'none',
               fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer',
-              color: tab === t ? '#7c3aed' : '#6B7280',
-              borderBottom: `2px solid ${tab === t ? '#7c3aed' : 'transparent'}`,
+              color: tab === t ? theme.accentDark : '#6B7280',
+              borderBottom: `2px solid ${tab === t ? theme.accent : 'transparent'}`,
               fontFamily: 'DM Sans, sans-serif', transition: 'all 140ms', textTransform: 'capitalize',
             }}>
               {t === 'starred' ? '⭐' : t === 'pinned' ? '📌' : t === 'media' ? '🖼️' : 'ℹ️'} {t}
@@ -216,9 +247,9 @@ export default function ChatInfoPanel({
               {/* Quick actions */}
               <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                 {[
-                  { icon: <MessageSquare size={18} />, label: 'Message', color: '#7c3aed' },
+                  { icon: <MessageSquare size={18} />, label: 'Message', color: theme.accentDark },
                   { icon: isMuted ? <BellOff size={18} /> : <Bell size={18} />, label: isMuted ? 'Unmute' : 'Mute', color: '#6B7280', action: onMuteToggle },
-                  { icon: <Search size={18} />, label: 'Search', color: '#6B7280' },
+                  { icon: <Search size={18} />, label: 'Search', color: '#6B7280', action: onSearch },
                 ].map(item => (
                   <button key={item.label} onClick={item.action}
                     style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '12px 8px', border: '1px solid rgba(226,232,240,0.7)', borderRadius: 12, background: 'white', cursor: 'pointer', color: item.color, transition: 'all 140ms' }}
@@ -252,14 +283,14 @@ export default function ChatInfoPanel({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {members.map(m => (
                       <div key={m.username} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 10, background: '#F9FAFB' }}>
-                        <div style={{ width: 34, height: 34, borderRadius: '50%', background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0, overflow: 'hidden' }}>
+                        <div style={{ width: 34, height: 34, borderRadius: '50%', background: theme.gradient, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0, overflow: 'hidden' }}>
                           {m.avatar ? <img src={getAvatarUrl(m.avatar)} alt={m.full_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : getInitials(m.full_name)}
                         </div>
                         <div>
                           <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#111827' }}>{m.full_name}</div>
                           <div style={{ fontSize: '0.75rem', color: '#9CA3AF' }}>@{m.username}</div>
                         </div>
-                        {m.username === user?.username && <span style={{ marginLeft: 'auto', fontSize: '0.6875rem', padding: '2px 8px', background: 'rgba(124,58,237,0.1)', color: '#7c3aed', borderRadius: 999, fontWeight: 700 }}>You</span>}
+                        {m.username === user?.username && <span style={{ marginLeft: 'auto', fontSize: '0.6875rem', padding: '2px 8px', background: theme.accentSoft, color: theme.accentDark, borderRadius: 999, fontWeight: 700 }}>You</span>}
                       </div>
                     ))}
                   </div>
@@ -319,7 +350,7 @@ export default function ChatInfoPanel({
                 <EmptyState icon="📌" text="No pinned messages" />
               ) : (
                 pinnedList.map(m => (
-                  <div key={m.msg_id} style={{ padding: '10px 12px', background: '#F5F3FF', border: '1px solid rgba(124,58,237,0.2)', borderRadius: 10, fontSize: '0.875rem', color: '#374151', fontFamily: 'DM Sans, sans-serif' }}>
+                  <div key={m.msg_id} style={{ padding: '10px 12px', background: '#F5F3FF', border: '1px solid rgba(36,89,178,0.2)', borderRadius: 10, fontSize: '0.875rem', color: '#374151', fontFamily: 'DM Sans, sans-serif' }}>
                     <div style={{ fontSize: '0.6875rem', color: '#9CA3AF', marginBottom: 4 }}>{m.sender_full_name || m.sender} · {new Date(m.created_at).toLocaleDateString()}</div>
                     <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>{m.content}</div>
                   </div>
@@ -336,7 +367,7 @@ export default function ChatInfoPanel({
 function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', background: '#F9FAFB', borderRadius: 10 }}>
-      <span style={{ color: '#7c3aed', flexShrink: 0 }}>{icon}</span>
+      <span style={{ color: '#3d6ba3', flexShrink: 0 }}>{icon}</span>
       <div>
         <div style={{ fontSize: '0.6875rem', color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
         <div style={{ fontSize: '0.875rem', color: '#111827', fontWeight: 500, fontFamily: 'DM Sans, sans-serif' }}>{value}</div>
@@ -353,3 +384,4 @@ function EmptyState({ icon, text }: { icon: string; text: string }) {
     </div>
   );
 }
+

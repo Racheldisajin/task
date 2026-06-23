@@ -93,6 +93,7 @@ export default function ViewSystem({
    * Requirements: 1.2
    */
   const [settingsPanelOpen, setSettingsPanelOpen] = useState(false);
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'mine'>('all');
 
   /**
    * localStorage availability state
@@ -112,6 +113,29 @@ export default function ViewSystem({
    */
   const [announcement, setAnnouncement] = useState<string>('');
 
+  const scopedData = useMemo(() => {
+    if (scopeFilter === 'all' || !currentUser) return data;
+
+    const current = currentUser.toLowerCase();
+
+    if (type === 'tasks') {
+      return data.filter((task: any) => {
+        const assignees = typeof task.assignees === 'string'
+          ? task.assignees.split(',').map((item: string) => item.trim().toLowerCase()).filter(Boolean)
+          : [];
+        return assignees.includes(current);
+      });
+    }
+
+    return data.filter((project: any) => {
+      const assignees = typeof project.assignees === 'string'
+        ? project.assignees.split(',').map((item: string) => item.trim().toLowerCase()).filter(Boolean)
+        : [];
+      const owner = String(project.owner || '').toLowerCase();
+      return owner === current || assignees.includes(current);
+    });
+  }, [currentUser, data, scopeFilter, type]);
+
   // ============================================================================
   // Data Processing
   // ============================================================================
@@ -124,7 +148,7 @@ export default function ViewSystem({
   const processedData = useMemo(() => {
     try {
       // Step 1: Apply filters
-      let filtered = applyFilters(data, preferences.filters);
+      let filtered = applyFilters(scopedData, preferences.filters);
 
       // Step 2: Apply sorts
       let sorted = applySorts(filtered, preferences.sorts);
@@ -141,7 +165,7 @@ export default function ViewSystem({
       setError('Failed to process data. Please try refreshing the page.');
       return [];
     }
-  }, [data, projects, preferences.filters, preferences.sorts, preferences.groupBy, preferences.collapsedGroups, type]);
+  }, [projects, preferences.filters, preferences.sorts, preferences.groupBy, preferences.collapsedGroups, scopedData, type]);
 
   // ============================================================================
   // Effects
@@ -168,6 +192,10 @@ export default function ViewSystem({
       setLocalStorageAvailable(false);
       setPreferences(getDefaultPreferences(type));
     }
+  }, [type]);
+
+  useEffect(() => {
+    setScopeFilter('all');
   }, [type]);
 
   /**
@@ -460,9 +488,18 @@ export default function ViewSystem({
 
       {/* ViewToolbar - Requirements: 1.1, 1.2, 1.5, 1.6, 4.1 */}
       <ViewToolbar
+        title={type === 'tasks' ? 'Tasks' : 'Projects'}
+        subtitle={type === 'tasks'
+          ? 'Track work with a cleaner header and quick scope switch.'
+          : 'Browse projects with a focused, compact command bar.'}
         layout={preferences.layout}
+        scopeFilter={scopeFilter}
+        scopeLabelAll={type === 'tasks' ? 'All Tasks' : 'All Projects'}
+        scopeLabelMine={type === 'tasks' ? 'My Tasks' : 'My Projects'}
         onLayoutToggle={toggleLayout}
+        onScopeChange={setScopeFilter}
         onOpenSettings={() => setSettingsPanelOpen(true)}
+        itemCount={Array.isArray(processedData) ? processedData.length : 0}
       />
 
       {/* localStorage warning - Requirements: 13.1 */}

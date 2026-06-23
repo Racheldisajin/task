@@ -4,6 +4,7 @@ import { LogModel } from './LogModel';
 import { ProjectModel } from './ProjectModel';
 import { normalizeCsvList, normalizeOptionalDate, normalizeText } from '@/lib/normalizers';
 import { normalizeTaskPriority } from '@/lib/task-priority';
+import { composeAssetBundle } from '@/lib/documentation';
 
 export interface Task extends RowDataPacket {
   id: number;
@@ -19,7 +20,9 @@ export interface Task extends RowDataPacket {
   start_date: Date | null;
   notes: string | null;
   url: string | null;
+  accounts: string | null;
   brief: string | null;
+  asset_bundle: string | null;
   log_notes: string | null;
   version: number;
   created_at: Date;
@@ -37,7 +40,9 @@ export interface CreateTaskData {
   due_date?: string;
   notes?: string;
   url?: string;
+  accounts?: string;
   brief?: string;
+  asset_bundle?: string;
   division?: string;
   org_unit_id?: number;
   visibility?: string;
@@ -54,7 +59,9 @@ export interface UpdateTaskData {
   due_date?: string;
   notes?: string;
   url?: string;
+  accounts?: string;
   brief?: string;
+  asset_bundle?: string;
 }
 
 export class TaskModel {
@@ -112,7 +119,15 @@ export class TaskModel {
       const assignees = normalizeCsvList(data.assignees);
       const notes = normalizeText(data.notes);
       const url = normalizeText(data.url);
+      const accounts = normalizeText(data.accounts);
       const brief = normalizeText(data.brief);
+      const assetBundle = composeAssetBundle({
+        notes,
+        url,
+        accounts,
+        brief,
+        asset_bundle: normalizeText(data.asset_bundle)
+      });
       const dueDate = normalizeOptionalDate(data.due_date);
       const status = normalizeText(data.status) || 'Backlog';
       const priority = normalizeTaskPriority(normalizeText(data.priority));
@@ -141,8 +156,8 @@ export class TaskModel {
       const createdById = data.created_by_id || null;
       
       await query<ResultSetHeader>(
-        `INSERT INTO tasks (task_id, workspace_id, task_name, project_id, assignees, status, priority, progress, due_date, start_date, notes, url, brief, version, created_by, visibility) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO tasks (task_id, workspace_id, task_name, project_id, assignees, status, priority, progress, due_date, start_date, notes, url, accounts, brief, asset_bundle, version, created_by, visibility) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           taskId,
           workspaceId,
@@ -156,7 +171,9 @@ export class TaskModel {
           shouldSetStartDate ? new Date() : null,
           notes,
           url,
+          accounts,
           brief,
+          assetBundle,
           1, // Start with version 1
           createdById,
           visibility
@@ -200,7 +217,9 @@ export class TaskModel {
         due_date: data.due_date !== undefined ? normalizeOptionalDate(data.due_date) || '' : undefined,
         notes: data.notes !== undefined ? normalizeText(data.notes) || '' : undefined,
         url: data.url !== undefined ? normalizeText(data.url) || '' : undefined,
+        accounts: data.accounts !== undefined ? normalizeText(data.accounts) || '' : undefined,
         brief: data.brief !== undefined ? normalizeText(data.brief) || '' : undefined,
+        asset_bundle: data.asset_bundle !== undefined ? normalizeText(data.asset_bundle) || '' : undefined,
       };
 
       // Validate project_id if being updated
@@ -256,9 +275,17 @@ export class TaskModel {
         updates.push('url = ?');
         values.push(nextData.url || null);
       }
+      if (nextData.accounts !== undefined) {
+        updates.push('accounts = ?');
+        values.push(nextData.accounts || null);
+      }
       if (nextData.brief !== undefined) {
         updates.push('brief = ?');
         values.push(nextData.brief || null);
+      }
+      if (nextData.asset_bundle !== undefined) {
+        updates.push('asset_bundle = ?');
+        values.push(nextData.asset_bundle || null);
       }
 
       if (updates.length === 0) {
@@ -274,7 +301,11 @@ export class TaskModel {
         nextData.priority !== undefined ||
         nextData.progress !== undefined ||
         nextData.due_date !== undefined ||
-        (nextData.brief !== undefined && nextData.brief !== oldTask.brief);
+        nextData.notes !== undefined ||
+        nextData.url !== undefined ||
+        nextData.accounts !== undefined ||
+        (nextData.brief !== undefined && nextData.brief !== oldTask.brief) ||
+        (nextData.asset_bundle !== undefined && nextData.asset_bundle !== oldTask.asset_bundle);
 
       if (shouldIncrementVersion) {
         updates.push('version = version + 1');
@@ -302,8 +333,20 @@ export class TaskModel {
         if (nextData.due_date !== undefined && nextData.due_date !== (oldTask.due_date ? String(oldTask.due_date).slice(0, 10) : '')) {
           changes.push({ field: 'Due Date', oldValue: oldTask.due_date ? String(oldTask.due_date).slice(0, 10) : '(none)', newValue: nextData.due_date || '(none)' });
         }
+        if (nextData.notes !== undefined && nextData.notes !== oldTask.notes) {
+          changes.push({ field: 'Notes', oldValue: oldTask.notes || '', newValue: nextData.notes || '' });
+        }
+        if (nextData.url !== undefined && nextData.url !== oldTask.url) {
+          changes.push({ field: 'URLs', oldValue: oldTask.url || '', newValue: nextData.url || '' });
+        }
+        if (nextData.accounts !== undefined && nextData.accounts !== oldTask.accounts) {
+          changes.push({ field: 'Accounts', oldValue: oldTask.accounts || '', newValue: nextData.accounts || '' });
+        }
         if (nextData.brief !== undefined && nextData.brief !== oldTask.brief) {
           changes.push({ field: 'Brief/Revisi', oldValue: oldTask.brief || '', newValue: nextData.brief || '' });
+        }
+        if (nextData.asset_bundle !== undefined && nextData.asset_bundle !== oldTask.asset_bundle) {
+          changes.push({ field: 'Documentation/Assets', oldValue: oldTask.asset_bundle || '', newValue: nextData.asset_bundle || '' });
         }
 
         for (const change of changes) {

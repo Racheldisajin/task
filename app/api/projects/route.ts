@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ProjectModel } from '@/models/ProjectModel';
 import { getAuditActor, requireUser } from '@/lib/api-auth';
 import { query } from '@/lib/db';
-import { getRequestWorkspaceContext, buildWorkspaceEntityScope } from '@/lib/workspace-context';
+import { getRequestWorkspaceContext } from '@/lib/workspace-context';
 import { normalizeCsvList, normalizeText } from '@/lib/normalizers';
+import { buildProjectVisibilityScope } from '@/lib/item-visibility';
 
 const projectsCache: Record<string, { ts: number; data: any[]; activeWorkspace: any }> = {};
 const PROJECTS_CACHE_TTL = 15_000;
@@ -30,7 +31,9 @@ function getProjectCreateFingerprint(username: string, workspaceId: string | nul
     status: normalizeText(body?.status)?.toLowerCase() || '',
     notes: normalizeText(body?.notes)?.toLowerCase() || '',
     url: normalizeText(body?.url)?.toLowerCase() || '',
+    accounts: normalizeText(body?.accounts)?.toLowerCase() || '',
     brief: normalizeText(body?.brief)?.toLowerCase() || '',
+    asset_bundle: normalizeText(body?.asset_bundle)?.toLowerCase() || '',
   });
 }
 
@@ -39,7 +42,7 @@ export async function GET(request: NextRequest) {
     const auth = await requireUser(request);
     if ('response' in auth) return auth.response;
 
-    const { activeWorkspace, memberUsernames } = await getRequestWorkspaceContext(request);
+    const { activeWorkspace } = await getRequestWorkspaceContext(request);
     const { searchParams } = new URL(request.url);
     const noCache = searchParams.get('nocache') === '1';
     const cacheKey = `${auth.user.username}:${activeWorkspace?.workspace_id || 'none'}:projects`;
@@ -53,8 +56,11 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const scopeUsernames = memberUsernames.length > 0 ? memberUsernames : [auth.user.username];
-    const scope = buildWorkspaceEntityScope('p', activeWorkspace?.workspace_id, scopeUsernames);
+    const scope = await buildProjectVisibilityScope('p', activeWorkspace?.workspace_id, {
+      username: auth.user.username,
+      full_name: auth.user.full_name,
+      role: auth.user.role
+    }, activeWorkspace);
 
     const projects = await query<any[]>(`
       SELECT p.*, COUNT(t.id) as task_count

@@ -22,9 +22,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const resolvedUsername = result.user!.username;
     await WorkspaceModel.ensureUserWorkspace(result.user!);
-    const workspaces = await WorkspaceModel.getUserWorkspaces(username);
-    const activeWorkspace = await WorkspaceModel.resolveActiveWorkspace(username);
+    const workspaces = await WorkspaceModel.getUserWorkspaces(resolvedUsername);
+    const activeWorkspace = await WorkspaceModel.resolveActiveWorkspace(resolvedUsername);
 
     // Set session cookie
     const response = NextResponse.json({

@@ -16,21 +16,22 @@ export async function GET(req: NextRequest) {
   }
 
   const activeWorkspaceId = workspaceContext.activeWorkspace?.workspace_id || null;
-  const memberUsernames = workspaceContext.memberUsernames.length > 0
-    ? workspaceContext.memberUsernames
-    : (user?.username ? [user.username] : []);
-
-  let assignments: any[] = [];
-
-  if (activeWorkspaceId) {
-    assignments = await query<any[]>(`
-      SELECT ara.agent_id, ara.role_name, ara.assigned_by, ara.created_at,
-             a.name as agent_name, a.role as agent_role, a.avatar
-      FROM agent_role_assignments ara
-      JOIN ai_agents a ON a.agent_id = ara.agent_id
-      ORDER BY ara.role_name, a.name
-    `);
-  }
+  const assignments = activeWorkspaceId
+    ? await query<any[]>(`
+        SELECT ara.agent_id, ara.role_name, ara.assigned_by, ara.created_at,
+               a.name as agent_name, a.role as agent_role, a.avatar, a.workspace_id
+        FROM agent_role_assignments ara
+        JOIN ai_agents a ON a.agent_id = ara.agent_id
+        WHERE a.workspace_id = ?
+        ORDER BY ara.role_name, a.name
+      `, [activeWorkspaceId])
+    : await query<any[]>(`
+        SELECT ara.agent_id, ara.role_name, ara.assigned_by, ara.created_at,
+               a.name as agent_name, a.role as agent_role, a.avatar, a.workspace_id
+        FROM agent_role_assignments ara
+        JOIN ai_agents a ON a.agent_id = ara.agent_id
+        ORDER BY ara.role_name, a.name
+      `);
 
   const roleNames = Array.from(new Set(assignments.map((a: any) => a.role_name).filter(Boolean)));
 
@@ -55,9 +56,6 @@ export async function POST(req: NextRequest) {
   const adminUser = user!;
   const isSuperAdmin = isPlatformSuperAdminUser(adminUser as any);
   const activeWorkspaceId = workspaceContext.activeWorkspace?.workspace_id || null;
-  const memberUsernames = workspaceContext.memberUsernames.length > 0
-    ? workspaceContext.memberUsernames
-    : (adminUser.username ? [adminUser.username] : []);
 
   const { agent_id, role_name } = await req.json();
   if (!agent_id || !role_name) {
@@ -65,17 +63,13 @@ export async function POST(req: NextRequest) {
   }
 
   if (!isSuperAdmin && activeWorkspaceId) {
-    const memberPlaceholders = memberUsernames.map(() => '?').join(',');
     const agentVisible = await query<any[]>(`
       SELECT 1
       FROM ai_agents
       WHERE agent_id = ?
-        AND (
-          owner_username IN (${memberPlaceholders})
-          OR created_by IN (${memberPlaceholders})
-        )
+        AND workspace_id = ?
       LIMIT 1
-    `, [agent_id, ...memberUsernames, ...memberUsernames]);
+    `, [agent_id, activeWorkspaceId]);
     if (agentVisible.length === 0) {
       return NextResponse.json({ success: false, error: 'Agent is not part of the active workspace' }, { status: 403 });
     }
@@ -101,9 +95,6 @@ export async function DELETE(req: NextRequest) {
   }
   const isSuperAdmin = isPlatformSuperAdminUser(user as any);
   const activeWorkspaceId = workspaceContext.activeWorkspace?.workspace_id || null;
-  const memberUsernames = workspaceContext.memberUsernames.length > 0
-    ? workspaceContext.memberUsernames
-    : (user?.username ? [user.username] : []);
 
   const { searchParams } = new URL(req.url);
   const agent_id = searchParams.get('agent_id');
@@ -114,17 +105,13 @@ export async function DELETE(req: NextRequest) {
   }
 
   if (!isSuperAdmin && activeWorkspaceId) {
-    const memberPlaceholders = memberUsernames.map(() => '?').join(',');
     const agentVisible = await query<any[]>(`
       SELECT 1
       FROM ai_agents
       WHERE agent_id = ?
-        AND (
-          owner_username IN (${memberPlaceholders})
-          OR created_by IN (${memberPlaceholders})
-        )
+        AND workspace_id = ?
       LIMIT 1
-    `, [agent_id, ...memberUsernames, ...memberUsernames]);
+    `, [agent_id, activeWorkspaceId]);
     if (agentVisible.length === 0) {
       return NextResponse.json({ success: false, error: 'Agent is not part of the active workspace' }, { status: 403 });
     }

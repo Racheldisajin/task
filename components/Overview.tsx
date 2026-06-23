@@ -7,7 +7,7 @@ import {
 import { Doughnut, Bar, Line } from 'react-chartjs-2';
 import {
   AlertTriangle, ArrowRight, Briefcase, CalendarClock, CheckCircle2,
-  Clock3, Flame, Gauge, ListTodo, MessageCircle, Sparkles, TrendingUp, User, Zap, X
+  Clock3, Flame, Gauge, ListTodo, MessageCircle, Sparkles, TrendingUp, User, Zap, X, BarChart3
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
@@ -476,6 +476,306 @@ export default function Overview({ data, user }: OverviewProps) {
 
   // Recent tasks (last 5 updated) - filtered
   const recentTasks = [...filteredTasks].sort((a: any, b: any) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()).slice(0, 5);
+
+  const compactStatCards = [
+    {
+      label: 'Total Projects',
+      value: filteredStats.totalProjects,
+      sub: `${filteredStats.activeProjects} active`,
+      icon: Briefcase,
+      tone: 'default',
+      action: () => router.push('/projects'),
+    },
+    {
+      label: 'Active Tasks',
+      value: filteredStats.activeTasks,
+      sub: `${filteredStats.totalTasks} total`,
+      icon: ListTodo,
+      tone: 'default',
+      action: () => router.push('/tasks'),
+    },
+    {
+      label: 'Due Today',
+      value: filteredStats.dueToday,
+      sub: `${filteredStats.dueThisWeek} this week`,
+      icon: CalendarClock,
+      tone: filteredStats.dueToday > 0 ? 'warning' : 'default',
+      action: () => router.push('/tasks'),
+    },
+    {
+      label: 'Done Tasks',
+      value: filteredStats.doneTasks,
+      sub: `${completionRate}% completion`,
+      icon: CheckCircle2,
+      tone: 'success',
+      action: null,
+    },
+  ];
+
+  const taskProgressList = [...filteredTasks]
+    .sort((a: any, b: any) => {
+      const progressA = parseInt(String(a.progress || '0').replace('%', '')) || 0;
+      const progressB = parseInt(String(b.progress || '0').replace('%', '')) || 0;
+      return progressB - progressA;
+    })
+    .slice(0, 4);
+  const projectList = sortedProjects.slice(0, 4);
+
+  return (
+    <div
+      className={styles.layout}
+      style={{
+        padding: '14px',
+        paddingBottom: '100px',
+        boxSizing: 'border-box',
+        width: '100%'
+      }}
+    >
+      <div className={styles.welcomeBar}>
+        <div>
+          <h1 className={styles.welcomeTitle}>
+            Good {getGreeting()}, {user?.full_name || user?.username || 'there'} 👋
+          </h1>
+          <p className={styles.welcomeSub}>
+            {filteredStats.dueToday > 0
+              ? `You have ${filteredStats.dueToday} task${filteredStats.dueToday > 1 ? 's' : ''} due today.`
+              : `${filteredStats.activeTasks} active tasks across ${filteredStats.activeProjects} projects.`}
+          </p>
+        </div>
+
+        <div className={styles.welcomeCenter}>
+          <div className={styles.searchBox}>
+            <input
+              type="text"
+              placeholder="Search tasks, projects, or IDs..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={styles.searchInput}
+            />
+            {searchQuery && (
+              <button className={styles.clearBtn} onClick={() => setSearchQuery('')}>
+                <X size={14} />
+              </button>
+            )}
+          </div>
+          <div className={styles.filterButtons}>
+            {(['all', 'project', 'task'] as const).map(f => (
+              <button
+                key={f}
+                className={`${styles.filterBtn} ${filter === f ? styles.filterBtnActive : ''}`}
+                onClick={() => setFilter(f)}
+              >
+                {f === 'all' ? 'All' : f === 'project' ? 'Projects' : 'Tasks'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className={styles.welcomeActions}>
+          <button
+            className={`${styles.quickBtn} ${myWorkFilter ? styles.quickBtnActive : ''}`}
+            onClick={() => setMyWorkFilter(!myWorkFilter)}
+          >
+            <User size={14} /> My Work
+          </button>
+          <div className={styles.calendarFilterGroup}>
+            {(['all', 'week', 'month'] as const).map(cf => (
+              <button
+                key={cf}
+                className={`${styles.calendarFilterBtn} ${calendarFilter === cf ? styles.calendarFilterBtnActive : ''}`}
+                onClick={() => setCalendarFilter(cf)}
+                title={cf === 'all' ? 'All dates' : cf === 'week' ? 'Next 7 days' : 'Next 30 days'}
+              >
+                {cf === 'all' ? 'All' : cf === 'week' ? 'Week' : 'Month'}
+              </button>
+            ))}
+          </div>
+          <button className={styles.quickBtn} onClick={() => router.push('/calendar')}>
+            <CalendarClock size={14} /> Calendar
+          </button>
+          <button className={styles.quickBtn} onClick={() => router.push('/tracking')}>
+            <BarChart3 size={14} /> Reports
+          </button>
+        </div>
+      </div>
+
+      <section className={styles.statsGrid}>
+        {compactStatCards.map(card => {
+          const Icon = card.icon;
+          const toneClass = card.tone === 'default' ? '' : styles[`tone${card.tone[0].toUpperCase()}${card.tone.slice(1)}`];
+          return (
+            <article
+              key={card.label}
+              className={`${styles.statCard} ${toneClass} ${card.action ? styles.statCardClickable : ''}`}
+              onClick={card.action || undefined}
+            >
+              <div className={styles.statTop}>
+                <span>{card.label}</span>
+                <div className={styles.statIcon}><Icon size={16} /></div>
+              </div>
+              <strong>{card.value}</strong>
+              <p>{card.sub}</p>
+            </article>
+          );
+        })}
+      </section>
+
+      {filteredStats.totalProjects === 0 && filteredStats.totalTasks === 0 && (
+        <section className={styles.welcomeNew}>
+          <div className={styles.welcomeNewIcon}>
+            <Sparkles size={28} />
+          </div>
+          <h2>Welcome to inyourtask!</h2>
+          <p>Start with one project or task. Keep the rest empty until you need it.</p>
+          <div className={styles.welcomeNewActions}>
+            <button className={styles.welcomeNewBtn} onClick={() => { const event = new Event('open-new-project', { bubbles: true }); document.dispatchEvent(event); }}>
+              <Briefcase size={16} /> Create Project
+            </button>
+            <button className={styles.welcomeNewBtn} onClick={() => { const event = new Event('open-new-task', { bubbles: true }); document.dispatchEvent(event); }}>
+              <ListTodo size={16} /> Create Task
+            </button>
+            <button className={styles.welcomeNewBtnSecondary} onClick={() => router.push('/chat')}>
+              <MessageCircle size={16} /> Open Chat
+            </button>
+          </div>
+        </section>
+      )}
+
+      <div className={styles.mainGrid}>
+        <div className={styles.leftCol}>
+          {filter !== 'project' && (
+            <article className={styles.panel}>
+              <div className={styles.panelHeader}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <div>
+                    <h2>Task Progress</h2>
+                    <p>Top tasks by completion rate</p>
+                  </div>
+                  <button className={styles.viewAllBtn} onClick={() => router.push('/tasks')}>
+                    View all <ArrowRight size={13} />
+                  </button>
+                </div>
+              </div>
+              {taskProgressList.length === 0 ? (
+                <div className={styles.emptyState}>
+                  <CheckCircle2 size={20} style={{ marginBottom: 8, opacity: 0.4 }} />
+                  <p>No tasks yet</p>
+                </div>
+              ) : (
+                <div className={styles.taskList}>
+                  {taskProgressList.map((task: any) => {
+                    const due = formatDue(task.due_date);
+                    const isOverdue = task.due_date && new Date(task.due_date) < new Date() && task.status !== 'Done';
+                    const progress = parseInt(String(task.progress || '0').replace('%', '')) || 0;
+                    return (
+                      <div key={task.task_id} className={styles.taskItem}>
+                        <div className={styles.taskLeft}>
+                          <div className={styles.taskPriorityDot} style={{ background: PRIORITY_COLOR[task.priority] || '#94a3b8' }} />
+                          <div className={styles.taskInfo}>
+                            <div className={styles.taskName}>{task.task_name}</div>
+                            <div className={styles.taskMeta}>
+                              <span className={styles.taskProject}>{task.project_id}</span>
+                              {due && <span className={`${styles.taskDue} ${isOverdue ? styles.taskDueOverdue : ''}`}>
+                                <Clock3 size={11} /> {due}
+                              </span>}
+                            </div>
+                          </div>
+                        </div>
+                        <div className={styles.taskRight}>
+                          <span className={styles.taskStatus} style={{ background: `${STATUS_COLOR[task.status] || '#94a3b8'}18`, color: STATUS_COLOR[task.status] || '#94a3b8' }}>
+                            {task.status}
+                          </span>
+                          <div className={styles.taskProgress}>
+                            <div className={styles.taskProgressBar}>
+                              <div className={styles.taskProgressFill} style={{ width: `${progress}%` }} />
+                            </div>
+                            <span>{progress}%</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </article>
+          )}
+
+          {filter !== 'task' && (
+            <article className={styles.panel}>
+              <div className={styles.panelHeader}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <div>
+                    <h2>Project Progress</h2>
+                    <p>Top projects by completion</p>
+                  </div>
+                  <button className={styles.viewAllBtn} onClick={() => router.push('/projects')}>
+                    View all <ArrowRight size={13} />
+                  </button>
+                </div>
+              </div>
+              {projectList.length === 0 ? (
+                <div className={styles.emptyState}>No projects yet</div>
+              ) : (
+                <div className={styles.projectList}>
+                  {projectList.map((p: any) => {
+                    const pctVal = Number(p.progress || 0);
+                    return (
+                      <div key={p.project_id} className={styles.projectCard}>
+                        <div className={styles.projectHeader}>
+                          <div>
+                            <div className={styles.projectCode}>{p.project_id}</div>
+                            <h3>{p.project_name}</h3>
+                          </div>
+                          <div className={styles.projectMetric}>{pctVal.toFixed(0)}%</div>
+                        </div>
+                        <div className={styles.progressBar}>
+                          <div className={styles.progressFill} style={{ width: `${pctVal}%` }} />
+                        </div>
+                        <div className={styles.projectMeta}>
+                          <span>{p.category}</span>
+                          <span><User size={10} /> {p.owner || 'No owner'}</span>
+                          <span>{p.task_count || 0} tasks</span>
+                          <span className={`${styles.projectStatus} ${p.status === 'Active' ? styles.statusActive : ''}`}>{p.status}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </article>
+          )}
+        </div>
+
+        <div className={styles.rightCol}>
+          {filter !== 'project' && (
+            <article className={styles.panel}>
+              <div className={styles.panelHeader}>
+                <h2>Recent Updates</h2>
+                <p>Latest task activity</p>
+              </div>
+              <div className={styles.recentList}>
+                {recentTasks.slice(0, 4).map((task: any) => (
+                  <div key={task.task_id} className={styles.recentItem}>
+                    <div className={styles.recentIcon} style={{ background: `${PRIORITY_COLOR[task.priority] || '#94a3b8'}18` }}>
+                      <Zap size={13} style={{ color: PRIORITY_COLOR[task.priority] || '#94a3b8' }} />
+                    </div>
+                    <div className={styles.recentInfo}>
+                      <div className={styles.recentName}>{task.task_name}</div>
+                      <div className={styles.recentMeta}>{task.project_id} · {task.status}</div>
+                    </div>
+                    <div className={styles.recentTime}>
+                      {format(new Date(task.updated_at), 'dd MMM')}
+                    </div>
+                  </div>
+                ))}
+                {recentTasks.length === 0 && <div className={styles.emptyState}>No recent activity</div>}
+              </div>
+            </article>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div 

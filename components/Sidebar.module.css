@@ -66,6 +66,13 @@
   letter-spacing: -0.02em;
 }
 
+.topWsMeta {
+  margin-top: 2px;
+  font-size: 0.7rem;
+  color: var(--tx4);
+  text-transform: capitalize;
+}
+
 .topCollapseBtnEx {
   display: flex;
   align-items: center;
@@ -554,6 +561,13 @@
   background: rgba(74,123,165,0.05);
   border: 1px solid rgba(74,123,165,0.1);
   transition: all 200ms ease;
+}
+
+.userActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .userCardCollapsed {

@@ -5,7 +5,7 @@ const pool = mysql.createPool({
   port: parseInt(process.env.DB_PORT || '3306'),
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'ray-task_management',
+  database: process.env.DB_NAME || 'raymaizing-task-db',
   waitForConnections: true,
   connectionLimit: 10,      // Increased for better concurrency
   queueLimit: 0,            // Unlimited queue - prevents "Queue limit reached" errors

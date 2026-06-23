@@ -98,6 +98,11 @@ export class BrainModel {
     return ['status', 'priority', 'progress', 'category'].includes(type);
   }
 
+  private static normalizeCategoryTag(tag?: string | null) {
+    const normalized = normalizeText(tag);
+    return normalized || 'Lainnya';
+  }
+
   private static async ensurePriorityIntegrity() {
     const now = Date.now();
     if (this.priorityIntegrityPromise) {
@@ -392,9 +397,7 @@ export class BrainModel {
         return { success: false, error: `Priority must be one of: ${getCanonicalTaskPriorities().join(', ')}` };
       }
 
-      // Validate tag for categories
-      const validTags = ['Perusahaan', 'Unit Bisnis', 'Brand', 'Produk', 'Lainnya'];
-      const categoryTag = type === 'category' && tag ? (validTags.includes(tag) ? tag : 'Lainnya') : null;
+      const categoryTag = type === 'category' ? this.normalizeCategoryTag(tag) : null;
 
       // Check if already exists
       const existing = await query<BrainConfig[]>(
@@ -443,9 +446,7 @@ export class BrainModel {
         return { success: false, error: `Priority must be one of: ${getCanonicalTaskPriorities().join(', ')}` };
       }
 
-      // Validate tag for categories
-      const validTags = ['Perusahaan', 'Unit Bisnis', 'Brand', 'Produk', 'Lainnya'];
-      const categoryTag = type === 'category' && tag ? (validTags.includes(tag) ? tag : 'Lainnya') : null;
+      const categoryTag = type === 'category' ? this.normalizeCategoryTag(tag) : null;
 
       if (normalizedOldValue === normalizedNewValue && (!tag || type !== 'category')) {
         return { success: true };
@@ -463,9 +464,14 @@ export class BrainModel {
 
       // Update with tag if category
       if (type === 'category') {
+        const currentCategory = await query<BrainConfig[]>(
+          'SELECT category_tag FROM brain_config WHERE config_type = ? AND config_value = ? LIMIT 1',
+          [type, normalizedOldValue]
+        );
+        const nextCategoryTag = categoryTag || currentCategory[0]?.category_tag || 'Lainnya';
         await query<ResultSetHeader>(
           'UPDATE brain_config SET config_value = ?, category_tag = ? WHERE config_type = ? AND config_value = ?',
-          [normalizedNewValue, categoryTag, type, normalizedOldValue]
+          [normalizedNewValue, nextCategoryTag, type, normalizedOldValue]
         );
       } else {
         await query<ResultSetHeader>(

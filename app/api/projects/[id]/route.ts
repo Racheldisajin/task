@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ProjectModel } from '@/models/ProjectModel';
 import { getAuditActor, requireUser } from '@/lib/api-auth';
+import { getRequestWorkspaceContext } from '@/lib/workspace-context';
+import { buildProjectVisibilityScope } from '@/lib/item-visibility';
+import { query } from '@/lib/db';
 
 export async function GET(
   request: NextRequest,
@@ -10,7 +13,21 @@ export async function GET(
     const auth = await requireUser(request);
     if ('response' in auth) return auth.response;
 
-    const project = await ProjectModel.getById(params.id);
+    const workspaceContext = await getRequestWorkspaceContext(request);
+    const scope = await buildProjectVisibilityScope('p', workspaceContext.activeWorkspace?.workspace_id, {
+      username: auth.user.username,
+      full_name: auth.user.full_name,
+      role: auth.user.role
+    }, workspaceContext.activeWorkspace);
+
+    const projects = await query<any[]>(`
+      SELECT p.*
+      FROM projects p
+      WHERE p.project_id = ? AND ${scope.sql}
+      LIMIT 1
+    `, [params.id, ...scope.params]);
+
+    const project = projects[0];
     if (!project) {
       return NextResponse.json(
         { success: false, error: 'Project not found' },
@@ -35,6 +52,26 @@ export async function PUT(
     if ('response' in auth) return auth.response;
 
     const body = await request.json();
+    const workspaceContext = await getRequestWorkspaceContext(request);
+    const scope = await buildProjectVisibilityScope('p', workspaceContext.activeWorkspace?.workspace_id, {
+      username: auth.user.username,
+      full_name: auth.user.full_name,
+      role: auth.user.role
+    }, workspaceContext.activeWorkspace);
+
+    const visibleProject = await query<any[]>(`
+      SELECT p.project_id
+      FROM projects p
+      WHERE p.project_id = ? AND ${scope.sql}
+      LIMIT 1
+    `, [params.id, ...scope.params]);
+
+    if (visibleProject.length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Project not found' },
+        { status: 404 }
+      );
+    }
 
     // Calendar drag/resize: only start_date or due_date update
     if ((Object.keys(body).length === 1 && 'due_date' in body) || 

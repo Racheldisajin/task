@@ -27,6 +27,14 @@ function preview(value?: string | null, max = 88) {
   return value.length > max ? `${value.slice(0, max)}...` : value;
 }
 
+function countLines(value?: string | null) {
+  return value ? value.split('\n').map((line) => line.trim()).filter(Boolean).length : 0;
+}
+
+function getCategoryTag(project: any) {
+  return project.category_tag || project.categoryTag || '';
+}
+
 export default function Projects({ projects, onEdit, onDelete, currentUser, activeFilter, onFilterChange }: ProjectsProps) {
   const [internalFilter, setInternalFilter] = useState<'all' | 'mine'>('all');
   const filter = (activeFilter as 'all' | 'mine') ?? internalFilter;
@@ -39,7 +47,7 @@ export default function Projects({ projects, onEdit, onDelete, currentUser, acti
         <div className={styles.filterBar}>
           <div className={styles.titleGroup}>
             <h2>All Projects</h2>
-            <p>Lihat project, PIC, kategori, progress, dan brief dalam satu tampilan yang lebih rapi.</p>
+            <p>Lihat project, PIC, kategori, progress, dan dokumentasi dalam satu tampilan yang lebih rapi.</p>
           </div>
         </div>
         <div className={styles.emptyState}>
@@ -78,7 +86,7 @@ export default function Projects({ projects, onEdit, onDelete, currentUser, acti
       <div className={styles.filterBar}>
         <div className={styles.titleGroup}>
           <h2>All Projects</h2>
-          <p>Lihat project, PIC, kategori, progress, dan brief dalam satu tampilan yang lebih rapi.</p>
+          <p>Lihat project, PIC, kategori, progress, dan dokumentasi dalam satu tampilan yang lebih rapi.</p>
         </div>
         <div className={styles.filterButtons}>
           <button className={`${styles.btn} ${styles.btnSm} ${filter === 'all' ? styles.btnPrimary : ''}`} onClick={() => setFilter('all')}>
@@ -120,15 +128,24 @@ export default function Projects({ projects, onEdit, onDelete, currentUser, acti
                         <td><span className={styles.code}>{project.project_id}</span></td>
                         <td className={styles.primaryCell}>
                           <div className={styles.primaryTitle}>{project.project_name}</div>
-                          <div className={styles.previewText}>{preview(project.brief || project.notes || 'Belum ada brief.')}</div>
-                          {project.url ? (
+                          <div className={styles.previewText}>{preview(project.asset_bundle || project.brief || project.notes || project.accounts || 'Belum ada dokumentasi.')}</div>
+                          {project.asset_bundle || project.url ? (
                             <div className={styles.inlineMeta}>
                               <Link2 size={14} />
-                              {project.url.split('\n').filter(Boolean).length} link
+                              {countLines(project.asset_bundle || project.url || project.accounts)} item docs
                             </div>
                           ) : null}
                         </td>
-                        <td><strong>{project.category}</strong></td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <strong>{project.category}</strong>
+                            {getCategoryTag(project) ? (
+                              <span className={styles.badge} style={{ background: 'rgba(61,107,163,0.1)', color: '#3d6ba3', textTransform: 'none', letterSpacing: 0 }}>
+                                {getCategoryTag(project)}
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
                         <td>{project.owner || <span className={styles.muted}>Unassigned</span>}</td>
                         <td>
                           {assignees.length > 0 ? (
@@ -192,8 +209,8 @@ export default function Projects({ projects, onEdit, onDelete, currentUser, acti
                   </div>
 
                   <div className={styles.inlineMeta}>
-                      <Briefcase size={14} />
-                    {preview(project.brief || project.notes || 'Belum ada brief.', 80)}
+                    <Briefcase size={14} />
+                    {preview(project.asset_bundle || project.brief || project.notes || project.accounts || 'Belum ada dokumentasi.', 80)}
                   </div>
 
                   <div className={styles.assigneeList} style={{ marginTop: 12 }}>
@@ -212,7 +229,14 @@ export default function Projects({ projects, onEdit, onDelete, currentUser, acti
                   <div className={styles.mobileMeta}>
                     <div className={styles.mobileMetaItem}>
                       <div className={styles.mobileMetaLabel}>Category</div>
-                      <div className={styles.mobileMetaValue}>{project.category}</div>
+                      <div className={styles.mobileMetaValue} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span>{project.category}</span>
+                        {getCategoryTag(project) ? (
+                          <span className={styles.badge} style={{ background: 'rgba(61,107,163,0.1)', color: '#3d6ba3', textTransform: 'none', letterSpacing: 0 }}>
+                            {getCategoryTag(project)}
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                     <div className={styles.mobileMetaItem}>
                       <div className={styles.mobileMetaLabel}>PIC</div>
@@ -235,10 +259,10 @@ export default function Projects({ projects, onEdit, onDelete, currentUser, acti
                     </div>
                   </div>
 
-                  {project.url ? (
+                  {project.asset_bundle || project.url || project.accounts ? (
                     <div className={styles.inlineMeta} style={{ marginTop: 12 }}>
                       <Link2 size={14} />
-                      {project.url.split('\n').filter(Boolean).length} link attached
+                      {countLines(project.asset_bundle || project.url || project.accounts)} item docs attached
                     </div>
                   ) : null}
 

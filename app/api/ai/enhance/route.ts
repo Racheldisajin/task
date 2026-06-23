@@ -94,8 +94,10 @@ function generateFromTitlePrompt(field: string, context: any): string {
   // Shorter, more focused prompts to save tokens
   const prompts: Record<string, string> = {
     notes: `Task: ${title}\nWrite 2-3 concise sentences in Indonesian about context, blockers, or important details.`,
+    accounts: `Task: ${title}\nWrite a structured account list in Indonesian. Use one line per account in this format:\nNama Akun | username@example.com | password | catatan singkat`,
     brief: `Task: ${title}\nWrite a brief in Indonesian with:\n1. Main objective (1 sentence)\n2. Key requirements (2-3 points)\n3. Expected outcome (1 sentence)\nKeep it under 150 words.`,
     url: `Task: ${title}\nSuggest 2 relevant URLs (documentation or tools). Format: one URL per line.`,
+    asset_bundle: `Task: ${title}\nWrite a clean documentation bundle in Indonesian with sections:\nDocumentation / Overview\nURLs\nAccounts\nRevision Notes\nUse bullet points where helpful. Include placeholders for username/password if needed.`,
     category: `Project: ${title}\nSuggest ONE category: Development, Design, Marketing, or Infrastructure.`,
     status: `Suggest initial status: Planning, Active, On Hold, or Closed.`,
     priority: `Suggest priority: Low, Normal, High, or Urgent.`,
@@ -133,8 +135,10 @@ function autofillPrompt(context: any): string {
 Generate JSON with these fields (in Indonesian, concise):
 {
   "notes": "2-3 sentences about context",
+  "accounts": "List of accounts in lines, format: Name | username | password | notes",
   "brief": "Brief with objective, requirements, outcome (max 150 words)",
   "url": "2 relevant URLs (one per line)",
+  "asset_bundle": "Structured documentation bundle with overview, URLs, accounts, and revision notes",
   "status": "Backlog|To Do|In Progress|In Review|Done",
   "priority": "Low|Normal|High|Urgent",
   "progress": "0%|25%|50%|75%|100%"
@@ -147,8 +151,10 @@ Return ONLY valid JSON, no markdown.`;
 Generate JSON with these fields (in Indonesian, concise):
 {
   "notes": "2-3 sentences about context",
+  "accounts": "List of accounts in lines, format: Name | username | password | notes",
   "brief": "Brief with objectives and outcomes (max 150 words)",
   "url": "2 relevant URLs (one per line)",
+  "asset_bundle": "Structured documentation bundle with overview, URLs, accounts, and revision notes",
   "category": "Development|Design|Marketing|Infrastructure",
   "status": "Planning|Active|On Hold|Closed"
 }

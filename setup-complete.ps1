@@ -245,7 +245,7 @@ Write-Host "   ✅ Dependencies installed" -ForegroundColor White
 Write-Host ""
 Write-Host "🚀 Next steps:" -ForegroundColor Cyan
 Write-Host "   1. Start the server: npm run dev" -ForegroundColor White
-Write-Host "   2. Open browser: http://localhost:3005" -ForegroundColor White
+Write-Host "   2. Open browser: http://localhost:5001" -ForegroundColor White
 Write-Host "   3. Login with your credentials" -ForegroundColor White
 Write-Host "   4. Test profile edit feature" -ForegroundColor White
 Write-Host "   5. Test direct message with email" -ForegroundColor White

@@ -99,7 +99,10 @@ export async function POST(request: NextRequest) {
     );
 
     const user = await AuthModel.getUserById(Number(inserted.insertId)) as User | null;
-    const activeWorkspace = await WorkspaceModel.resolveActiveWorkspace(username, workspaceResult.workspace.workspace_id);
+    if (user) {
+      await WorkspaceModel.ensureUserWorkspace(user);
+    }
+    const activeWorkspace = await WorkspaceModel.resolveActiveWorkspace(username);
     const workspaces = await WorkspaceModel.getUserWorkspaces(username);
 
     const response = NextResponse.json({

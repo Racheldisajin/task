@@ -4,30 +4,26 @@
   align-items: center;
 }
 
-/* Sidebar wrap */
 .sidebar {
   flex-shrink: 0;
 }
 
-/* Bottom nav wrap */
 .bottom {
   flex: 1;
   min-width: 0;
 }
 
-/* â”€â”€ Sidebar Trigger (gear icon inside user card) â”€â”€ */
-
 .triggerSidebar {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   flex-shrink: 0;
   background: #fff;
-  border: 1.5px solid rgba(226,232,240,0.85);
+  border: 1px solid rgba(226,232,240,0.9);
   cursor: pointer;
   color: var(--tx4);
   transition: all 140ms ease;
@@ -36,22 +32,20 @@
 
 .triggerSidebar:hover {
   background: #f8fafc;
-  border-color: rgba(74,123,165,0.3);
+  border-color: rgba(74,123,165,0.28);
   color: var(--brand);
   box-shadow: 0 2px 8px rgba(74,123,165,0.12);
 }
 
 .triggerSidebar:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 
 .triggerSidebar.triggerActive {
   border-color: rgba(74,123,165,0.35);
   color: var(--brand);
-  background: rgba(74,123,165,0.06);
+  background: rgba(74,123,165,0.07);
 }
-
-/* â”€â”€ Bottom Nav Trigger â”€â”€ */
 
 .triggerBottom {
   flex: 1;
@@ -80,17 +74,17 @@
 }
 
 .triggerBottom:focus-visible {
-  outline: 2px solid rgba(124, 58, 237, 0.45);
+  outline: 2px solid rgba(36,89,178,0.45);
   outline-offset: 2px;
 }
 
 .triggerBottom:hover {
   background: rgba(74,123,165,0.08);
-  color: #4a7ba5;
+  color: var(--brand);
 }
 
 .triggerBottom.triggerActive {
-  color: #4a7ba5;
+  color: var(--brand);
   background: linear-gradient(180deg, rgba(74,123,165,0.16), rgba(74,123,165,0.08));
 }
 
@@ -103,7 +97,7 @@
   width: 20px;
   height: 3px;
   border-radius: 999px;
-  background: #4a7ba5;
+  background: var(--brand);
 }
 
 .triggerIcon {
@@ -116,8 +110,9 @@
   color: inherit;
 }
 
-.triggerActive .triggerIcon {
-  color: var(--brand);
+.triggerChevron {
+  margin-left: -2px;
+  color: inherit;
 }
 
 .triggerLabel {
@@ -128,89 +123,158 @@
   color: inherit;
 }
 
-/* â”€â”€ Dropdown Menu â”€â”€ */
-
 .menu {
   position: fixed;
   z-index: 9999;
-  width: 308px;
-  max-width: calc(100vw - 24px);
-  padding: 8px;
-  border-radius: 14px;
-  background: #fff;
-  border: 1px solid rgba(226,232,240,0.92);
-  box-shadow: 0 18px 48px rgba(15,23,42,0.16), 0 4px 12px rgba(0,0,0,0.06);
+  width: 416px;
+  max-width: calc(100vw - 18px);
+  max-height: min(72vh, 640px);
+  overflow-y: auto;
+  padding: 7px;
+  border-radius: 16px;
+  background: rgba(255,255,255,0.98);
+  border: 1px solid rgba(226,232,240,0.88);
+  box-shadow: 0 14px 34px rgba(15,23,42,0.14), 0 3px 10px rgba(0,0,0,0.05);
+  backdrop-filter: blur(18px);
 }
 
-/* Sidebar variant: anchored to the sidebar-right near the trigger */
 .menuSidebar {
-  left: calc(var(--sw, 252px) + 10px);
-  bottom: 84px;
+  left: calc(var(--sw, 240px) + 8px);
+  bottom: 88px;
 }
 
-/* Bottom nav variant: centered above bottom bar */
 .menuBottom {
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom) + var(--mobile-bottom-nav-offset) + 80px);
   transform: translateX(-50%);
 }
 
-/* â”€â”€ Menu Header â”€â”€ */
-
 .menuHeader {
-  padding: 8px 10px 10px;
-  border-bottom: 1px solid rgba(226,232,240,0.8);
-  margin-bottom: 8px;
+  padding: 4px 6px 7px;
+  border-bottom: 1px solid rgba(226,232,240,0.72);
+  margin-bottom: 7px;
 }
 
 .workspaceName {
-  font-size: 0.9375rem;
+  font-size: 0.92rem;
   font-weight: 800;
   color: var(--tx1);
   line-height: 1.2;
 }
 
 .workspaceMeta {
-  margin-top: 2px;
-  font-size: 0.75rem;
+  margin-top: 1px;
+  font-size: 0.72rem;
   color: var(--tx4);
   text-transform: capitalize;
 }
 
-/* â”€â”€ Menu Groups â”€â”€ */
-
 .group {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
-.groupLabel {
-  grid-column: 1 / -1;
-  padding: 0 4px;
-  margin-bottom: 2px;
-  font-size: 0.65rem;
+.workspaceBlock {
+  margin-top: 7px;
+  padding: 7px;
+  border-radius: 13px;
+  background: rgba(248,250,252,0.76);
+  border: 1px solid rgba(226,232,240,0.72);
+}
+
+.sectionLabel {
+  margin-bottom: 4px;
+  font-size: 0.62rem;
   font-weight: 800;
-  letter-spacing: 0;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--tx4);
+}
+
+.workspaceRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.workspaceSelect {
+  flex: 1;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(226,232,240,0.88);
+  background: #fff;
+  color: var(--tx1);
+  font-size: 0.82rem;
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 140ms;
+}
+
+.workspaceSelect:focus {
+  border-color: rgba(74,123,165,0.35);
+}
+
+.workspaceNew {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid rgba(74,123,165,0.16);
+  background: rgba(74,123,165,0.04);
+  color: var(--brand);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 140ms;
+  flex-shrink: 0;
+}
+
+.workspaceNew:hover {
+  background: rgba(74,123,165,0.1);
+  border-color: rgba(74,123,165,0.3);
+}
+
+.workspaceNew span {
+  display: none;
+}
+
+.menuBody {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
 }
 
 .menuItem {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 8px;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 8px;
   border: none;
-  border-radius: 10px;
+  border-radius: 11px;
   background: transparent;
   color: var(--tx2);
   cursor: pointer;
   text-align: left;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   font-weight: 600;
   transition: all 140ms ease;
 }
@@ -226,8 +290,8 @@
 }
 
 .menuIcon {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -240,16 +304,15 @@
 }
 
 .menuText {
-  font-size: 0.875rem;
+  font-size: 0.8rem;
   font-weight: 600;
+  line-height: 1.1;
 }
 
-/* â”€â”€ Logout â”€â”€ */
-
 .logoutRow {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(226,232,240,0.8);
+  margin-top: 0;
+  padding-top: 6px;
+  border-top: 1px solid rgba(226,232,240,0.62);
 }
 
 .logoutButton {
@@ -257,13 +320,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px;
-  border-radius: 12px;
+  padding: 9px 11px;
+  border-radius: 11px;
   border: none;
   background: rgba(248,250,252,0.92);
   color: var(--tx2);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 140ms ease;
@@ -274,17 +337,31 @@
   color: var(--red);
 }
 
-/* â”€â”€ Mobile adjustments â”€â”€ */
+.logoutButton svg {
+  flex-shrink: 0;
+}
+
 @media (max-width: 768px) {
   .menu {
-    width: min(calc(100vw - 20px), 380px);
-    max-height: min(72vh, 560px);
-    overflow-y: auto;
+    width: min(calc(100vw - 16px), 360px);
   }
 
   .menuSidebar {
     left: 50%;
     bottom: calc(env(safe-area-inset-bottom) + var(--mobile-bottom-nav-offset) + 80px);
     transform: translateX(-50%);
+  }
+
+  .menuBody {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .column {
+    gap: 10px;
   }
 }

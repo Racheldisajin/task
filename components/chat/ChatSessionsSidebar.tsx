@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { 
-  Plus, Search, X, MoreVertical, Edit2, Trash2, Archive, 
-  Pin, Folder, MessageSquare, Clock, ChevronDown, ChevronRight 
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Plus, Search, X, Edit2, Trash2, Archive,
+  Pin, Folder, MessageSquare, Clock, ChevronDown, ChevronRight
 } from 'lucide-react';
 
 interface ChatSession {
@@ -25,6 +25,7 @@ interface ChatSessionsSidebarProps {
   onSessionSelect: (sessionId: string) => void;
   onNewSession: () => void;
   isMobile?: boolean;
+  onClose?: () => void;
 }
 
 export default function ChatSessionsSidebar({
@@ -32,7 +33,8 @@ export default function ChatSessionsSidebar({
   activeSessionId,
   onSessionSelect,
   onNewSession,
-  isMobile = false
+  isMobile = false,
+  onClose
 }: ChatSessionsSidebarProps) {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [loading, setLoading] = useState(false);
@@ -44,7 +46,7 @@ export default function ChatSessionsSidebar({
   const [editTitle, setEditTitle] = useState('');
 
   // Load sessions
-  const loadSessions = async () => {
+  const loadSessions = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams({ convId });
@@ -60,11 +62,11 @@ export default function ChatSessionsSidebar({
       console.error('Failed to load sessions:', error);
     }
     setLoading(false);
-  };
+  }, [convId, search, selectedFolder]);
 
   useEffect(() => {
     if (convId) loadSessions();
-  }, [convId, selectedFolder, search]);
+  }, [convId, loadSessions]);
 
   // Group sessions by date
   const groupedSessions = sessions.reduce((acc, session) => {
@@ -159,12 +161,36 @@ export default function ChatSessionsSidebar({
         background: 'white',
         flexShrink: 0
       }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#1F2937', fontFamily: 'DM Sans, sans-serif' }}>
+            Chat Sessions
+          </div>
+          {onClose && (
+            <button
+              onClick={onClose}
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 8,
+                border: '1px solid rgba(226,232,240,0.7)',
+                background: 'white',
+                color: '#64748b',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
         <button
           onClick={onNewSession}
           style={{
             width: '100%',
             padding: '10px 14px',
-            background: 'linear-gradient(135deg,#7c3aed,#6366f1)',
+            background: 'linear-gradient(135deg,#2459b2,#143b78)',
             border: 'none',
             borderRadius: 10,
             color: 'white',
@@ -181,7 +207,7 @@ export default function ChatSessionsSidebar({
           onMouseEnter={e => (e.currentTarget.style.transform = 'scale(1.02)')}
           onMouseLeave={e => (e.currentTarget.style.transform = 'scale(1)')}
         >
-          <Plus size={16} /> New Chat
+          <Plus size={16} /> New Session
         </button>
 
         {/* Search */}
@@ -200,7 +226,7 @@ export default function ChatSessionsSidebar({
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search chats..."
+            placeholder="Search sessions..."
             style={{
               flex: 1,
               border: 'none',
@@ -257,12 +283,12 @@ export default function ChatSessionsSidebar({
                 onClick={() => setSelectedFolder('all')}
                 style={{
                   padding: '4px 10px',
-                  background: selectedFolder === 'all' ? 'rgba(124,58,237,0.1)' : 'transparent',
-                  border: `1px solid ${selectedFolder === 'all' ? 'rgba(124,58,237,0.3)' : 'rgba(226,232,240,0.7)'}`,
+                  background: selectedFolder === 'all' ? 'rgba(36,89,178,0.08)' : 'transparent',
+                  border: `1px solid ${selectedFolder === 'all' ? 'rgba(36,89,178,0.24)' : 'rgba(226,232,240,0.7)'}`,
                   borderRadius: 6,
                   fontSize: '0.75rem',
                   fontWeight: 600,
-                  color: selectedFolder === 'all' ? '#7c3aed' : '#6B7280',
+                  color: selectedFolder === 'all' ? '#2459b2' : '#6B7280',
                   cursor: 'pointer',
                   fontFamily: 'DM Sans, sans-serif'
                 }}
@@ -275,12 +301,12 @@ export default function ChatSessionsSidebar({
                   onClick={() => setSelectedFolder(folder)}
                   style={{
                     padding: '4px 10px',
-                    background: selectedFolder === folder ? 'rgba(124,58,237,0.1)' : 'transparent',
-                    border: `1px solid ${selectedFolder === folder ? 'rgba(124,58,237,0.3)' : 'rgba(226,232,240,0.7)'}`,
+                    background: selectedFolder === folder ? 'rgba(36,89,178,0.08)' : 'transparent',
+                    border: `1px solid ${selectedFolder === folder ? 'rgba(36,89,178,0.24)' : 'rgba(226,232,240,0.7)'}`,
                     borderRadius: 6,
                     fontSize: '0.75rem',
                     fontWeight: 600,
-                    color: selectedFolder === folder ? '#7c3aed' : '#6B7280',
+                    color: selectedFolder === folder ? '#2459b2' : '#6B7280',
                     cursor: 'pointer',
                     fontFamily: 'DM Sans, sans-serif',
                     textTransform: 'capitalize'
@@ -334,7 +360,7 @@ export default function ChatSessionsSidebar({
                       padding: '10px 12px',
                       marginBottom: 4,
                       background: activeSessionId === session.session_id ? 'white' : 'transparent',
-                      border: `1px solid ${activeSessionId === session.session_id ? 'rgba(124,58,237,0.2)' : 'transparent'}`,
+                      border: `1px solid ${activeSessionId === session.session_id ? 'rgba(36,89,178,0.2)' : 'transparent'}`,
                       borderRadius: 8,
                       cursor: 'pointer',
                       transition: 'all 120ms',
@@ -352,7 +378,7 @@ export default function ChatSessionsSidebar({
                     }}
                   >
                     {session.is_pinned && (
-                      <Pin size={10} style={{ position: 'absolute', top: 8, right: 8, color: '#7c3aed' }} />
+                      <Pin size={10} style={{ position: 'absolute', top: 8, right: 8, color: '#2459b2' }} />
                     )}
                     {editingSession === session.session_id ? (
                       <input
@@ -368,7 +394,7 @@ export default function ChatSessionsSidebar({
                         style={{
                           width: '100%',
                           padding: '4px 6px',
-                          border: '1px solid rgba(124,58,237,0.3)',
+                          border: '1px solid rgba(36,89,178,0.24)',
                           borderRadius: 4,
                           fontSize: '0.875rem',
                           fontFamily: 'DM Sans, sans-serif',
@@ -388,7 +414,7 @@ export default function ChatSessionsSidebar({
                           marginBottom: 4,
                           paddingRight: session.is_pinned ? 16 : 0
                         }}>
-                          {session.title}
+                          {session.title === 'New Chat' ? 'New Session' : session.title === 'General Chat' ? 'General Session' : session.title}
                         </div>
                         <div style={{
                           display: 'flex',
@@ -498,3 +524,4 @@ export default function ChatSessionsSidebar({
     </div>
   );
 }
+

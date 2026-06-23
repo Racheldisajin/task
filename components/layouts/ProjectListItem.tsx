@@ -22,6 +22,7 @@ interface ProjectListItemProps {
     project_id: string;
     project_name: string;
     category: string;
+    category_tag?: string | null;
     owner: string | null;
     assignees: string | null;
     status: 'Planning' | 'Active' | 'On Hold' | 'Closed';
@@ -30,6 +31,7 @@ interface ProjectListItemProps {
     notes?: string | null;
     brief?: string | null;
     url?: string | null;
+    asset_bundle?: string | null;
   };
   visibleColumns: string[];
   onEdit: (id: string) => void;
@@ -92,6 +94,7 @@ function ProjectListItem({ project, visibleColumns, onEdit, onDelete }: ProjectL
   const assignees = parseAssignees(project.assignees);
   const progressValue = Math.min(100, Math.max(0, project.progress || 0));
   const isCompleted = project.status === 'Closed';
+  const categoryTag = project.category_tag || '';
 
   /**
    * Handle row click to open edit modal
@@ -159,6 +162,7 @@ function ProjectListItem({ project, visibleColumns, onEdit, onDelete }: ProjectL
             <span className={styles.category}>
               <Folder size={14} />
               {project.category}
+              {categoryTag ? <span className={styles.categoryTag}>{categoryTag}</span> : null}
             </span>
           )}
 

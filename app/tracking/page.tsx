@@ -119,6 +119,20 @@ function TrackingContent() {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualSaving, setManualSaving] = useState(false);
+  const [manualLog, setManualLog] = useState({
+    item_type: 'Project',
+    item_id: '',
+    item_name: '',
+    project_name: '',
+    change_type: 'Manual Update',
+    from_version: '',
+    to_version: '',
+    from_value: '',
+    to_value: '',
+    notes: '',
+  });
   const [exporting, setExporting] = useState(false);
 
   const nav = (tab: string) => router.push(tab === 'overview' ? '/' : `/${tab === 'ai' ? 'ai-assistant' : tab}`);
@@ -150,6 +164,52 @@ function TrackingContent() {
       setPageLoading(false);
     }
   }, [activeWorkspace?.workspace_id, showToast]);
+
+  const submitManualLog = useCallback(async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (manualSaving) return;
+
+    const itemId = manualLog.item_id.trim();
+    if (!itemId) {
+      showToast('Item ID wajib diisi', 'error');
+      return;
+    }
+
+    try {
+      setManualSaving(true);
+      const res = await fetch('/api/logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(manualLog),
+      });
+      const json = await res.json();
+      if (!json.success) {
+        showToast(json.error || 'Gagal menyimpan log manual', 'error');
+        return;
+      }
+
+      setManualLog({
+        item_type: 'Project',
+        item_id: '',
+        item_name: '',
+        project_name: '',
+        change_type: 'Manual Update',
+        from_version: '',
+        to_version: '',
+        from_value: '',
+        to_value: '',
+        notes: '',
+      });
+      setManualOpen(false);
+      await loadLogs(true);
+      showToast('Manual log tersimpan', 'success');
+    } catch {
+      showToast('Gagal menyimpan log manual', 'error');
+    } finally {
+      setManualSaving(false);
+    }
+  }, [loadLogs, manualLog, manualSaving, showToast]);
 
   useEffect(() => {
     if (!authChecked || !user) return;
@@ -409,13 +469,21 @@ function TrackingContent() {
               <p className={styles.pageSubtitle}>
                 {selectedItem 
                   ? 'Detailed history and analytics for this item'
-                  : 'Monitor all project and task changes with detailed insights'
+                  : 'Monitor all project and task changes, manual revisions, and version switches'
                 }
               </p>
             </div>
             <div className={styles.headerActions}>
               {!selectedItem && (
                 <>
+                  <button
+                    className={styles.manualBtn}
+                    onClick={() => setManualOpen((current) => !current)}
+                  >
+                    <FileEdit size={14} />
+                    {manualOpen ? 'Close Manual' : 'Manual Log'}
+                  </button>
+
                   <div className={styles.searchBox}>
                     <Search size={16} />
                     <input
@@ -549,6 +617,120 @@ function TrackingContent() {
               )}
             </div>
           </div>
+
+          {!selectedItem && manualOpen && (
+            <section className={styles.manualPanel}>
+              <div className={styles.manualPanelHeader}>
+                <div>
+                  <h3>Manual Change Log</h3>
+                  <p>Catat perpindahan project, revisi brief, rollback versi, atau perubahan status secara manual.</p>
+                </div>
+                <div className={styles.manualHint}>
+                  Tim bisa pindah antar project, dan log ini membantu sejarah kerja tetap kebaca.
+                </div>
+              </div>
+
+              <form className={styles.manualForm} onSubmit={submitManualLog}>
+                <div className={styles.manualGrid}>
+                  <label className={styles.manualField}>
+                    <span>Item Type</span>
+                    <select
+                      value={manualLog.item_type}
+                      onChange={(e) => setManualLog((current) => ({ ...current, item_type: e.target.value }))}
+                    >
+                      <option value="Project">Project</option>
+                      <option value="Task">Task</option>
+                    </select>
+                  </label>
+
+                  <label className={styles.manualField}>
+                    <span>Change Type</span>
+                    <input
+                      value={manualLog.change_type}
+                      onChange={(e) => setManualLog((current) => ({ ...current, change_type: e.target.value }))}
+                      placeholder="Status / Project / Brief/Revisi"
+                    />
+                  </label>
+
+                  <label className={styles.manualField}>
+                    <span>Item ID</span>
+                    <input
+                      value={manualLog.item_id}
+                      onChange={(e) => setManualLog((current) => ({ ...current, item_id: e.target.value }))}
+                      placeholder="PRJ-001 / TSK-001"
+                      required
+                    />
+                  </label>
+
+                  <label className={styles.manualField}>
+                    <span>Item Name</span>
+                    <input
+                      value={manualLog.item_name}
+                      onChange={(e) => setManualLog((current) => ({ ...current, item_name: e.target.value }))}
+                      placeholder="Nama project / task"
+                    />
+                  </label>
+
+                  <label className={styles.manualField}>
+                    <span>From Version</span>
+                    <input
+                      value={manualLog.from_version}
+                      onChange={(e) => setManualLog((current) => ({ ...current, from_version: e.target.value }))}
+                      placeholder="1"
+                      inputMode="numeric"
+                    />
+                  </label>
+
+                  <label className={styles.manualField}>
+                    <span>To Version</span>
+                    <input
+                      value={manualLog.to_version}
+                      onChange={(e) => setManualLog((current) => ({ ...current, to_version: e.target.value }))}
+                      placeholder="2"
+                      inputMode="numeric"
+                    />
+                  </label>
+
+                  <label className={styles.manualField}>
+                    <span>From Value</span>
+                    <input
+                      value={manualLog.from_value}
+                      onChange={(e) => setManualLog((current) => ({ ...current, from_value: e.target.value }))}
+                      placeholder="Project A / In Progress"
+                    />
+                  </label>
+
+                  <label className={styles.manualField}>
+                    <span>To Value</span>
+                    <input
+                      value={manualLog.to_value}
+                      onChange={(e) => setManualLog((current) => ({ ...current, to_value: e.target.value }))}
+                      placeholder="Project B / Backlog"
+                    />
+                  </label>
+
+                  <label className={`${styles.manualField} ${styles.manualFieldFull}`}>
+                    <span>Notes</span>
+                    <textarea
+                      value={manualLog.notes}
+                      onChange={(e) => setManualLog((current) => ({ ...current, notes: e.target.value }))}
+                      placeholder="Contoh: Tim pindah fokus dari Project A ke Project B karena urgent."
+                      rows={3}
+                    />
+                  </label>
+                </div>
+
+                <div className={styles.manualActions}>
+                  <button type="button" className={styles.manualSecondaryBtn} onClick={() => setManualOpen(false)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className={styles.manualPrimaryBtn} disabled={manualSaving}>
+                    {manualSaving ? 'Saving...' : 'Record Change'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
 
           {/* Stats Grid */}
           {!selectedItem && (

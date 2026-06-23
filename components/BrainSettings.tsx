@@ -6,6 +6,7 @@ import { Bot, Camera, FolderOpen, Gauge, ListChecks, Loader2, Plus, SlidersHoriz
 import ImageCropper from './ImageCropper';
 import { getAvatarUrl } from '@/lib/utils';
 import { useApp } from '@/lib/AppContext';
+import { getAIModelModeLabel } from '@/lib/aiModelDisplay';
 import styles from './BrainSettings.module.css';
 
 interface BrainSettingsProps {
@@ -41,7 +42,49 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
   const [editingTag, setEditingTag] = useState('Lainnya'); // Tag for editing category
   const [submittingKey, setSubmittingKey] = useState<string | null>(null);
 
-  const CATEGORY_TAGS = ['Perusahaan', 'Unit Bisnis', 'Brand', 'Produk', 'Lainnya'];
+  const CATEGORY_TAGS = ['Perusahaan', 'Unit Bisnis', 'Brand', 'Produk', 'Project', 'Personal', 'Lainnya'];
+  const CUSTOM_CATEGORY_TAG = '__custom__';
+  const isPresetCategoryTag = (value: string) => CATEGORY_TAGS.includes(value);
+  const getCategoryTagSelectValue = (value: string) => (isPresetCategoryTag(value) ? value : CUSTOM_CATEGORY_TAG);
+
+  const TagPicker = ({
+    value,
+    onChange
+  }: {
+    value: string;
+    onChange: (nextValue: string) => void;
+  }) => {
+    const showCustomInput = !isPresetCategoryTag(value);
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <select
+          value={getCategoryTagSelectValue(value)}
+          onChange={(event) => {
+            const nextValue = event.target.value;
+            if (nextValue === CUSTOM_CATEGORY_TAG) {
+              onChange(value && !isPresetCategoryTag(value) ? value : '');
+              return;
+            }
+            onChange(nextValue);
+          }}
+          style={{ padding: '8px 12px', borderRadius: 'var(--r1)', border: '1px solid rgba(226,232,240,0.65)', fontFamily: 'DM Sans, sans-serif', fontSize: '0.875rem', background: 'rgba(255,255,255,0.75)' }}
+        >
+          {CATEGORY_TAGS.map(tag => <option key={tag} value={tag}>{tag}</option>)}
+          <option value={CUSTOM_CATEGORY_TAG}>Custom...</option>
+        </select>
+
+        {showCustomInput && (
+          <input
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder="Tulis label custom"
+            style={{ padding: '8px 12px', borderRadius: 'var(--r1)', border: '1px solid rgba(226,232,240,0.65)', fontFamily: 'DM Sans, sans-serif', fontSize: '0.875rem', background: 'rgba(255,255,255,0.75)' }}
+          />
+        )}
+      </div>
+    );
+  };
 
   // AI Agents state
   const [agents, setAgents] = useState<any[]>([]);
@@ -448,10 +491,10 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
     priority: 'high' | 'medium' | 'low';
   }> = [
     {
-      title: 'Categories',
+      title: 'Project Categories',
       type: 'category',
       icon: FolderOpen,
-      description: 'Project categories - can have many items',
+      description: 'Used in project forms and filters',
       items: config.categories || [],
       editable: true,
       priority: 'high'
@@ -505,9 +548,19 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
       'Unit Bisnis': '#3b82f6',
       'Brand': '#ec4899',
       'Produk': '#10b981',
+      'Project': '#8b5cf6',
+      'Personal': '#f59e0b',
       'Lainnya': '#94a3b8'
     };
-    return colors[tag] || colors['Lainnya'];
+    if (colors[tag]) return colors[tag];
+
+    let hash = 0;
+    for (let i = 0; i < tag.length; i += 1) {
+      hash = tag.charCodeAt(i) + ((hash << 5) - hash);
+    }
+
+    const palette = ['#2563eb', '#7c3aed', '#0f766e', '#d97706', '#db2777', '#0ea5e9', '#4f46e5'];
+    return palette[Math.abs(hash) % palette.length];
   };
 
   const optionMap: Record<ConfigType, string[]> = {
@@ -577,7 +630,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
           const isCategory = section.type === 'category';
           const isTeamSection = section.type === 'team';
 
-          // â”€â”€ TEAM MEMBERS: grouped by unit â”€â”€
+          //  TEAM MEMBERS: grouped by unit 
           if (isTeamSection) {
             const teamItems = section.items as any[];
 
@@ -705,7 +758,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                                             color: isSupport ? '#3b82f6' : isLeader ? '#d97706' : '#3d6ba3',
                                             borderRadius: 4, fontFamily: 'DM Sans, sans-serif', textTransform: 'capitalize'
                                           }}>
-                                            {isSupport ? 'ðŸ”§' : isLeader ? 'ðŸ‘‘' : 'ðŸ‘¤'} {item.team_role}
+                                            {isSupport ? 'Support' : isLeader ? 'Lead' : 'Member'} {item.team_role}
                                           </span>
                                         )}
                                       </div>
@@ -813,7 +866,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
             );
           }
 
-          // â”€â”€ CATEGORIES (and other editable sections) â”€â”€
+          //  CATEGORIES (and other editable sections) 
           return (
             <section key={section.type} className={`${styles.card} ${isCategory ? styles.cardWide : ''}`}>
               <div className={styles.sectionHeader}>
@@ -843,11 +896,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                           <div className={styles.editRow}>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
                               <input value={editingValue} onChange={(event) => setEditingValue(event.target.value)} autoFocus placeholder="Category name" />
-                              {isCategory && (
-                                <select value={editingTag} onChange={(e) => setEditingTag(e.target.value)} style={{ padding: '8px 12px', borderRadius: 'var(--r1)', border: '1px solid rgba(226,232,240,0.65)', fontFamily: 'DM Sans, sans-serif', fontSize: '0.875rem' }}>
-                                  {CATEGORY_TAGS.map(tag => <option key={tag} value={tag}>{tag}</option>)}
-                                </select>
-                              )}
+                              {isCategory && <TagPicker value={editingTag} onChange={setEditingTag} />}
                             </div>
                             <div className={styles.actions}>
                               <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={handleEditSave} disabled={Boolean(submittingKey)}>Save</button>
@@ -890,11 +939,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                       onChange={(event) => setNewValues((current) => ({ ...current, [section.type]: event.target.value }))}
                       onKeyDown={(e) => e.key === 'Enter' && handleAdd(section.type)}
                     />
-                    {isCategory && (
-                      <select value={newCategoryTag} onChange={(e) => setNewCategoryTag(e.target.value)} style={{ padding: '8px 12px', borderRadius: 'var(--r1)', border: '1px solid rgba(226,232,240,0.65)', fontFamily: 'DM Sans, sans-serif', fontSize: '0.875rem', background: 'rgba(255,255,255,0.75)' }}>
-                        {CATEGORY_TAGS.map(tag => <option key={tag} value={tag}>{tag}</option>)}
-                      </select>
-                    )}
+                    {isCategory && <TagPicker value={newCategoryTag} onChange={setNewCategoryTag} />}
                   </div>
                   <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => handleAdd(section.type)} disabled={Boolean(submittingKey)} style={{ alignSelf: 'flex-start' }}>
                     <Plus size={14} /> Add
@@ -903,7 +948,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
               )}
               {!isAdmin && (
                 <div style={{ padding: '10px 14px', background: 'rgba(248,250,252,0.8)', borderRadius: 8, fontSize: '0.8125rem', color: '#9CA3AF', fontFamily: 'DM Sans, sans-serif', border: '1px dashed rgba(226,232,240,0.7)' }}>
-                  ðŸ”’ Only admins can add or edit {section.title.toLowerCase()}
+                  Only admins can add or edit {section.title.toLowerCase()}
                 </div>
               )}
             </section>
@@ -968,13 +1013,13 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
           </div>
           {!isAdmin && (
             <div style={{ marginTop: 10, padding: '8px 12px', background: 'rgba(248,250,252,0.8)', borderRadius: 8, fontSize: '0.8125rem', color: '#9CA3AF', fontFamily: 'DM Sans, sans-serif' }}>
-              ðŸ”’ Only admins can change default values
+              Only admins can change default values
             </div>
           )}
         </section>
       </div>
 
-      {/* â•â•â• AI AGENTS HUB â•â•â• */}
+      {/*  AI AGENTS HUB  */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, padding: '12px 16px', background: 'linear-gradient(135deg,rgba(16,185,129,0.06),rgba(99,102,241,0.06))', borderRadius: 12, border: '1px solid rgba(16,185,129,0.15)' }}>
         <div style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg,#10b981,#059669)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <Bot size={16} color="white" />
@@ -988,7 +1033,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
         </button>
       </div>
 
-      {/* â”€â”€ Personal AI Assistant â”€â”€ */}
+      {/*  Personal AI Assistant  */}
       <section className={styles.card}>
         <div className={styles.sectionHeader}>
           <div>
@@ -1022,7 +1067,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
           </div>
         ) : (
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-            {/* Avatar â€” pakai foto user, badge bot di pojok */}
+            {/* Avatar  pakai foto user, badge bot di pojok */}
             <div style={{ position: 'relative', flexShrink: 0 }}>
               <div style={{ width: 72, height: 72, borderRadius: '50%', overflow: 'hidden', background: 'linear-gradient(135deg,#4a7ba5,#85b8e0)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '1.5rem', fontWeight: 700, fontFamily: 'DM Sans, sans-serif', boxShadow: '0 4px 16px rgba(74,123,165,0.25)' }}>
                 {/* Priority: user avatar > agent avatar > initials */}
@@ -1037,7 +1082,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                   (user?.full_name || user?.username || '?').charAt(0).toUpperCase()
                 )}
               </div>
-              {/* Bot badge â€” purple untuk personal AI */}
+              {/* Bot badge  purple untuk personal AI */}
               <div style={{ position: 'absolute', bottom: -2, right: -2, width: 24, height: 24, borderRadius: '50%', background: 'linear-gradient(135deg,#4a7ba5,#85b8e0)', border: '2.5px solid white', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(74,123,165,0.3)' }}>
                 <Bot size={12} color="white" strokeWidth={2.5} />
               </div>
@@ -1053,13 +1098,13 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
                 <span style={{ padding: '3px 10px', background: 'rgba(61,107,163,0.08)', color: '#3d6ba3', borderRadius: 999, fontSize: '0.75rem', fontWeight: 600, fontFamily: 'DM Sans, sans-serif' }}>
-                  ðŸ¤– Personal Assistant
+                  Personal Assistant
                 </span>
                 <span style={{ padding: '3px 10px', background: personalAgent.is_active ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)', color: personalAgent.is_active ? '#059669' : '#dc2626', borderRadius: 999, fontSize: '0.75rem', fontWeight: 600, fontFamily: 'DM Sans, sans-serif' }}>
-                  {personalAgent.is_active ? 'â— Active' : 'â—‹ Inactive'}
+                  {personalAgent.is_active ? 'Active' : 'Inactive'}
                 </span>
                 <span style={{ padding: '3px 10px', background: 'rgba(99,102,241,0.08)', color: '#6366f1', borderRadius: 999, fontSize: '0.75rem', fontWeight: 600, fontFamily: 'DM Sans, sans-serif' }}>
-                  {personalAgent.model}
+                  {getAIModelModeLabel(personalAgent.model)}
                 </span>
               </div>
 
@@ -1073,14 +1118,14 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                   className={`${styles.btn} ${styles.btnPrimary}`}
                   onClick={() => openEditAgent(personalAgent)}
                 >
-                  âœï¸ Customize My AI
+                  Customize My AI
                 </button>
                 <button
                   className={styles.btn}
                   onClick={() => router.push('/chat')}
                   style={{ background: 'rgba(16,185,129,0.08)', color: '#059669', border: '1px solid rgba(16,185,129,0.2)' }}
                 >
-                  ðŸ’¬ Open Chat
+                  Open Chat
                 </button>
               </div>
             </div>
@@ -1088,7 +1133,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
         )}
       </section>
 
-      {/* â”€â”€ AI Workers (from Super Admin) â”€â”€ */}
+      {/*  AI Workers (from Super Admin)  */}
       <section className={styles.card}>
         <div className={styles.sectionHeader}>
           <div>
@@ -1096,7 +1141,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
               <Bot size={18} />
               AI Workers dari Super Admin
             </h3>
-            <p>Worker AI yang disediakan â€” aktifkan dan mulai chat</p>
+            <p>Worker AI yang disediakan. Aktifkan lalu mulai chat.</p>
           </div>
           <span className={styles.countBadge}>{workerAgents.length}</span>
         </div>
@@ -1128,8 +1173,8 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                         }}>
                           {agent.access_type === 'free' ? 'Gratis' : agent.access_type === 'subscription' ? 'Berlangganan' : 'Kode'}
                         </span>
-                        {isAssigned && <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: 9, fontWeight: 700, background: 'rgba(16,185,129,0.1)', color: '#059669' }}>âœ“ Aktif</span>}
-                        {agent.role_count > 0 && <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: 9, fontWeight: 700, background: 'rgba(124,58,237,0.1)', color: '#4a7ba5' }}>ðŸ‘¥ Role</span>}
+                        {isAssigned && <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: 9, fontWeight: 700, background: 'rgba(16,185,129,0.1)', color: '#059669' }}> Aktif</span>}
+                        {agent.role_count > 0 && <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: 9, fontWeight: 700, background: 'rgba(124,58,237,0.1)', color: '#4a7ba5' }}> Role</span>}
                       </div>
                       {agent.description && <p style={{ fontSize: 11, color: '#64748b', margin: '3px 0 6px', lineHeight: 1.4 }}>{agent.description}</p>}
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1139,7 +1184,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                               await fetch('/api/chat/init', { method: 'POST', credentials: 'include' });
                             } catch {}
                             router.push('/chat');
-                          }} style={{ padding: '5px 12px', borderRadius: 6, border: 'none', background: '#059669', color: '#fff', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>ðŸ’¬ Buka Chat</button>
+                          }} style={{ padding: '5px 12px', borderRadius: 6, border: 'none', background: '#059669', color: '#fff', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}> Buka Chat</button>
                         ) : (
                           <button onClick={async () => {
                             try {
@@ -1160,13 +1205,13 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                             <Plus size={11} style={{ marginRight: 3 }} /> Aktifkan
                           </button>
                         )}
-                        <span style={{ padding: '2px 8px', borderRadius: 4, background: '#f1f5f9', fontSize: 10, color: '#64748b' }}>{agent.model?.split('/').pop()}</span>
+                          <span style={{ padding: '2px 8px', borderRadius: 4, background: '#f1f5f9', fontSize: 10, color: '#64748b' }}>{getAIModelModeLabel(agent.model)}</span>
                       </div>
                     </div>
                     {canManageWorkerAgents && (
                       <div style={{ display: 'flex', gap: 3, flexShrink: 0 }}>
                         <button onClick={() => openEditAgent(agent)} className={styles.btn} style={{ padding: '4px 8px', fontSize: 10 }}>Edit</button>
-                        <button onClick={() => openRoleAssign(agent)} className={styles.btn} style={{ padding: '4px 8px', fontSize: 10 }}>ðŸ‘¥</button>
+                      <button onClick={() => openRoleAssign(agent)} className={styles.btn} style={{ padding: '4px 8px', fontSize: 10 }}>Roles</button>
                       </div>
                     )}
                   </div>
@@ -1177,7 +1222,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
         )}
       </section>
 
-      {/* â”€â”€ All AI Agents Management â”€â”€ */}
+      {/*  All AI Agents Management  */}
       <section className={styles.card}>
         <div className={styles.sectionHeader}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%' }}>
@@ -1189,7 +1234,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
               <p>
                 {canManagePersonalAgents
                   ? 'Semua User AI Agent custom di workspace'
-                  : 'User AI Agent custom buatanmu â€” kelola dan sesuaikan'}
+                  : 'User AI Agent custom buatanmu - kelola dan sesuaikan'}
               </p>
             </div>
             <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={openNewAgent}>
@@ -1246,7 +1291,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8 }}>
                       {assignedRoles.map(ar => (
                         <span key={ar.role_name} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', background: 'rgba(16,185,129,0.1)', color: '#059669', borderRadius: 999, fontSize: '0.6875rem', fontWeight: 600, fontFamily: 'DM Sans, sans-serif' }}>
-                          ðŸ‘¥ {ar.role_name}
+                           {ar.role_name}
                         </span>
                       ))}
                     </div>
@@ -1254,7 +1299,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                 })()}
                 <div className={styles.agentActions}>
                   {isWorkerReadOnly ? (
-                    <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontFamily: 'DM Sans, sans-serif', padding: '6px 0' }}>ðŸ”’ Worker AI dari Super Admin â€” read only</span>
+                    <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontFamily: 'DM Sans, sans-serif', padding: '6px 0' }}>Worker AI dari Super Admin - read only</span>
                   ) : canEdit ? (
                     <>
                       <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => openEditAgent(agent)}>Edit</button>
@@ -1264,7 +1309,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                       {canManageWorkerAgents && agent.agent_kind === 'worker' && (
                         <button className={`${styles.btn}`} onClick={() => openRoleAssign(agent)} title="Assign to job roles"
                           style={{ background: 'rgba(16,185,129,0.08)', color: '#10B981', border: '1px solid rgba(16,185,129,0.2)' }}>
-                          ðŸ‘¥ Roles
+                           Roles
                         </button>
                       )}
                       <button className={`${styles.btn} ${styles.btnDanger}`} onClick={() => deleteAgent(agent)}
@@ -1274,7 +1319,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                     </>
                   ) : (
                     <span style={{ fontSize: '0.75rem', color: '#9CA3AF', fontFamily: 'DM Sans, sans-serif' }}>
-                      ðŸ”’ Admin agent â€” read only
+                      Admin agent - read only
                     </span>
                   )}
                 </div>
@@ -1324,7 +1369,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                 <div style={{ fontWeight: 700, fontSize: '0.9375rem', fontFamily: 'DM Sans, sans-serif', color: '#111827' }}>{agentForm.name || 'New Agent'}</div>
                 <div style={{ fontSize: '0.8125rem', color: '#6B7280', marginTop: 2 }}>{agentForm.role || 'AI Agent'}</div>
                 <button onClick={() => agentFileInputRef.current?.click()} style={{ marginTop: 6, fontSize: '0.75rem', color: '#10B981', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'DM Sans, sans-serif', fontWeight: 600 }}>
-                  ðŸ“· Change Avatar
+                   Change Avatar
                 </button>
               </div>
             </div>
@@ -1348,13 +1393,13 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
             <div className={styles.defaultField} style={{ marginBottom: 12 }}>
               <span>Model</span>
               <select value={agentForm.model} onChange={e => setAgentForm(f => ({ ...f, model: e.target.value }))}>
-                <option value="openai/gpt-oss-20b">Groq GPT-OSS 20B (Default Chat, Reasoning & Actions)</option>
-                <option value="openai/gpt-oss-120b">Groq GPT-OSS 120B (Deep Reasoning)</option>
+                <option value="openai/gpt-oss-20b">Standar</option>
+                <option value="openai/gpt-oss-120b">Thinking</option>
               </select>
             </div>
 
             <div className={styles.defaultField} style={{ marginBottom: 12 }}>
-              <span>System Prompt * â€” Main instructions for this agent</span>
+              <span>System Prompt * - Main instructions for this agent</span>
               <textarea
                 rows={5}
                 placeholder="You are an AI agent specialized in... You help the team with..."
@@ -1365,7 +1410,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
             </div>
 
             <div className={styles.defaultField} style={{ marginBottom: 20 }}>
-              <span>Knowledge Base â€” Additional context this agent should remember</span>
+              <span>Knowledge Base - Additional context this agent should remember</span>
               <textarea
                 rows={4}
                 placeholder="Enter specific information, FAQs, or context this agent needs to know..."
@@ -1435,7 +1480,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {agentRoleAssignments.filter(a => a.agent_id === roleAssignAgent.agent_id).map(ar => (
                     <span key={ar.role_name} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', background: 'rgba(16,185,129,0.1)', color: '#059669', borderRadius: 999, fontSize: '0.8125rem', fontWeight: 600, fontFamily: 'DM Sans, sans-serif' }}>
-                      ðŸ‘¥ {ar.role_name}
+                       {ar.role_name}
                       <button
                         onClick={() => removeRoleFromAgent(roleAssignAgent.agent_id, ar.role_name)}
                         style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#059669', padding: 0, display: 'flex', alignItems: 'center' }}
@@ -1477,7 +1522,7 @@ export default function BrainSettings({ config, onUpdate, showToast, user }: Bra
                 </button>
               </div>
               <div style={{ marginTop: 8, fontSize: '0.75rem', color: '#9CA3AF', fontFamily: 'DM Sans, sans-serif' }}>
-                ðŸ’¡ Karyawan dengan job position ini akan otomatis mendapatkan akses ke agent ini
+                 Karyawan dengan job position ini akan otomatis mendapatkan akses ke agent ini
               </div>
             </div>
 

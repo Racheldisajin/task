@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Building2, Award, Package, Users, Folder, Grid3x3, ChevronRight, ChevronDown,
   Plus, Edit2, Trash2, GripVertical, X, Loader2, Building, Code, FileText,
-  PenTool, Server, Briefcase, Shield, UserCog, Eye, EyeOff
+  PenTool, Server, Briefcase, Shield, UserCog, Eye, EyeOff, Sparkles
 } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/utils';
 
@@ -62,6 +62,22 @@ const TYPE_LABELS: Record<string, string> = {
   unit: 'Unit'
 };
 
+function buildUnitCodeFromName(name: string) {
+  return String(name || '')
+    .trim()
+    .replace(/['"]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toUpperCase();
+}
+
+function buildUnitDescriptionFromName(name: string) {
+  const safeName = String(name || '').trim();
+  if (!safeName) return '';
+  return `Unit ${safeName} ini digunakan untuk mengelola aktivitas, koordinasi, dan operasional terkait ${safeName}.`;
+}
+
 interface OrganizationalTreeProps {
   showToast?: (message: string, type: 'success' | 'error') => void;
 }
@@ -78,6 +94,7 @@ export default function OrganizationalTree({ showToast }: OrganizationalTreeProp
   const [draggedNode, setDraggedNode] = useState<OrgUnit | null>(null);
   const [dragOverNode, setDragOverNode] = useState<number | null>(null);
   const [employees, setEmployees] = useState<any[]>([]);
+  const manualCodeTouchedRef = useRef(false);
 
   const [formData, setFormData] = useState({
     unit_code: '',
@@ -138,6 +155,7 @@ export default function OrganizationalTree({ showToast }: OrganizationalTreeProp
       if (data.success) {
         showToast?.(`✅ Synced ${data.created} units from job positions!`, 'success');
         loadTree();
+        loadEmployees();
       } else {
         showToast?.(data.error || 'Failed to sync', 'error');
       }
@@ -160,6 +178,7 @@ export default function OrganizationalTree({ showToast }: OrganizationalTreeProp
 
   const openCreateModal = (parent?: OrgUnit) => {
     setModalMode('create');
+    manualCodeTouchedRef.current = false;
     setFormData({
       unit_code: '',
       unit_name: '',
@@ -177,6 +196,7 @@ export default function OrganizationalTree({ showToast }: OrganizationalTreeProp
 
   const openEditModal = (unit: OrgUnit) => {
     setModalMode('edit');
+    manualCodeTouchedRef.current = true;
     setSelectedNode(unit);
     setFormData({
       unit_code: unit.unit_code,
@@ -217,6 +237,7 @@ export default function OrganizationalTree({ showToast }: OrganizationalTreeProp
         showToast?.(modalMode === 'edit' ? 'Unit updated!' : 'Unit created!', 'success');
         setShowModal(false);
         loadTree();
+        loadEmployees();
       } else {
         showToast?.(data.error || 'Failed to save unit', 'error');
       }
@@ -234,6 +255,7 @@ export default function OrganizationalTree({ showToast }: OrganizationalTreeProp
       if (data.success) {
         showToast?.('Unit deleted successfully', 'success');
         loadTree();
+        loadEmployees();
       } else {
         showToast?.(data.error || 'Failed to delete unit', 'error');
       }
@@ -286,6 +308,7 @@ export default function OrganizationalTree({ showToast }: OrganizationalTreeProp
       if (data.success) {
         showToast?.('Unit moved successfully', 'success');
         loadTree();
+        loadEmployees();
         // Expand target node to show the moved item
         setExpandedNodes(prev => new Set(Array.from(prev).concat(targetUnit.id)));
       } else {
@@ -485,11 +508,15 @@ export default function OrganizationalTree({ showToast }: OrganizationalTreeProp
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: '#374151', marginBottom: 6, fontFamily: 'DM Sans, sans-serif' }}>
                   Unit Code *
+                  <span style={{ color: '#10b981', fontWeight: 500, fontSize: '0.75rem', marginLeft: 6 }}>✨ auto-fills name</span>
                 </label>
                 <input
                   type="text"
                   value={formData.unit_code}
-                  onChange={(e) => setFormData({ ...formData, unit_code: e.target.value.toUpperCase().replace(/\s/g, '_') })}
+                  onChange={(e) => {
+                    manualCodeTouchedRef.current = true;
+                    setFormData({ ...formData, unit_code: e.target.value.toUpperCase().replace(/\s/g, '_') });
+                  }}
                   disabled={modalMode === 'edit'}
                   placeholder="e.g., CREATIVE_TEAM"
                   style={{ width: '100%', padding: '10px 14px', border: '1px solid rgba(226,232,240,0.7)', borderRadius: 10, fontSize: '0.875rem', fontFamily: 'DM Sans, sans-serif', color: '#1F2937', background: modalMode === 'edit' ? '#F9FAFB' : 'white' }}
@@ -503,7 +530,15 @@ export default function OrganizationalTree({ showToast }: OrganizationalTreeProp
                 <input
                   type="text"
                   value={formData.unit_name}
-                  onChange={(e) => setFormData({ ...formData, unit_name: e.target.value })}
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    setFormData((prev) => ({
+                      ...prev,
+                      unit_name: nextName,
+                      ...(modalMode === 'create' && !manualCodeTouchedRef.current ? { unit_code: buildUnitCodeFromName(nextName) } : {}),
+                      ...(modalMode === 'create' && !String(prev.description || '').trim() ? { description: buildUnitDescriptionFromName(nextName) } : {}),
+                    }));
+                  }}
                   placeholder="e.g., Creative Team"
                   style={{ width: '100%', padding: '10px 14px', border: '1px solid rgba(226,232,240,0.7)', borderRadius: 10, fontSize: '0.875rem', fontFamily: 'DM Sans, sans-serif', color: '#1F2937' }}
                 />
@@ -557,9 +592,18 @@ export default function OrganizationalTree({ showToast }: OrganizationalTreeProp
               </div>
 
               <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: '#374151', marginBottom: 6, fontFamily: 'DM Sans, sans-serif' }}>
-                  Description
-                </label>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: '#374151', fontFamily: 'DM Sans, sans-serif' }}>
+                    Description
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, description: buildUnitDescriptionFromName(prev.unit_name) }))}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(16,185,129,0.25)', background: 'rgba(16,185,129,0.08)', color: '#059669', borderRadius: 999, padding: '4px 10px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif' }}
+                  >
+                    <Sparkles size={12} /> AI Fill
+                  </button>
+                </div>
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}

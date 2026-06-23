@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
 
     await query(
       `INSERT INTO chat_sessions (session_id, conv_id, title, folder) VALUES (?, ?, ?, ?)`,
-      [sessionId, convId, title || 'New Chat', folder || 'general']
+      [sessionId, convId, title || 'New Session', folder || 'general']
     );
 
     const newSession = await query(

@@ -3,19 +3,20 @@ import { query } from '@/lib/db';
 import { getSessionUser } from '@/lib/api-auth';
 import { hasWorkspaceAdminAccess } from '@/lib/workspace-permissions';
 import { getRequestWorkspaceContext } from '@/lib/workspace-context';
+import { buildProjectVisibilityScope } from '@/lib/item-visibility';
 
 async function canAccessProject(user: any, projectId: string, activeWorkspace?: { role?: string | null } | null, workspaceId?: string | null) {
   if (hasWorkspaceAdminAccess(user as any, activeWorkspace)) return true;
+  const scope = await buildProjectVisibilityScope('p', workspaceId, {
+    username: user.username,
+    full_name: user.full_name,
+    role: user.role
+  }, activeWorkspace);
   const projects = await query<any[]>(
-    workspaceId
-      ? 'SELECT owner, assignees FROM projects WHERE project_id = ? AND workspace_id = ?'
-      : 'SELECT owner, assignees FROM projects WHERE project_id = ?',
-    workspaceId ? [projectId, workspaceId] : [projectId]
+    `SELECT p.project_id FROM projects p WHERE p.project_id = ? AND ${scope.sql} LIMIT 1`,
+    [projectId, ...scope.params]
   );
-  if (projects.length === 0) return false;
-  const project = projects[0];
-  const assignees = String(project.assignees || '');
-  return project.owner === user.username || assignees.split(',').map((item: string) => item.trim()).includes(user.username);
+  return projects.length > 0;
 }
 
 /**
@@ -395,7 +396,12 @@ export async function DELETE(
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
+    const workspaceContext = await getRequestWorkspaceContext(req);
+    const workspaceId = workspaceContext.activeWorkspace?.workspace_id || null;
     const projectId = routeParams.id;
+    if (!(await canAccessProject(user, projectId, workspaceContext.activeWorkspace, workspaceId))) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    }
 
     // Delete workflow (history will cascade delete)
     await query(

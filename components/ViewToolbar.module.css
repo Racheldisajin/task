@@ -1,206 +1,183 @@
-/**
- * ViewToolbar Styles
- * 
- * Responsive toolbar with layout toggle and settings button.
- * Requirements: 1.1, 1.2, 1.5, 1.6, 4.1, 9.1, 9.2, 9.3, 12.1, 12.2, 12.7
- */
-
-/* ============================================================================
-   Toolbar Container
-   ============================================================================ */
-
 .toolbar {
+  margin-bottom: 16px;
+}
+
+.surface {
+  padding: 18px 20px;
+  background:
+    radial-gradient(circle at top left, rgba(61, 107, 163, 0.12), transparent 28%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.94));
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 0 0 24px 24px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+}
+
+.hero {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  background: #ffffff;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
-  gap: 16px;
+  gap: 18px;
 }
 
-/* ============================================================================
-   Layout Toggle Section
-   ============================================================================ */
-
-.layoutToggle {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.heroCopy {
+  min-width: 0;
 }
 
-.toggleButton {
-  display: flex;
+.eyebrow {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  background: rgba(124, 58, 237, 0.05);
-  border: 1px solid rgba(124, 58, 237, 0.2);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 200ms ease;
-  min-height: 44px; /* Touch-friendly - Requirement 9.3 */
-  min-width: 44px;
-}
-
-.toggleButton:hover {
-  background: rgba(124, 58, 237, 0.1);
-  border-color: rgba(124, 58, 237, 0.3);
-}
-
-.toggleButton:active {
-  transform: scale(0.98);
-}
-
-.toggleButton:focus-visible {
-  outline: 2px solid #3d6ba3;
-  outline-offset: 2px;
-}
-
-/* ============================================================================
-   Icons
-   ============================================================================ */
-
-.icon {
-  color: #64748b;
-  transition: color 200ms ease;
-  flex-shrink: 0;
-}
-
-.icon.active {
-  color: #3d6ba3; /* Primary purple - Requirement 12.1 */
-}
-
-.toggleButton:hover .icon {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(61, 107, 163, 0.08);
   color: #3d6ba3;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-/* ============================================================================
-   Layout Label
-   ============================================================================ */
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
 
-.layoutLabel {
-  font-size: 0.875rem; /* Requirement 12.6 */
-  font-weight: 600;
+.titleRow h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  color: #111827;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.countBadge {
+  min-width: 30px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(61, 107, 163, 0.12);
+  color: #3d6ba3;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.heroCopy p {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  max-width: 64ch;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.scopeGroup {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 16px;
+  background: rgba(248, 250, 252, 0.92);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.scopeButton {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.scopeButton:hover {
   color: #334155;
 }
 
-/* ============================================================================
-   Settings Button
-   ============================================================================ */
+.scopeButtonActive {
+  background: linear-gradient(135deg, #3d6ba3, #6c8fbe);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(61, 107, 163, 0.22);
+}
 
+.layoutButton,
 .settingsButton {
-  width: 44px;
-  height: 44px;
-  background: transparent;
-  border: none;
-  color: var(--tx4);
-  display: flex;
+  height: 42px;
+  border-radius: 14px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: rgba(255, 255, 255, 0.94);
+  color: #334155;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  gap: 8px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: color 200ms ease;
+  transition: all 160ms ease;
 }
 
+.layoutButton:hover,
 .settingsButton:hover {
-  color: var(--brand);
+  border-color: rgba(61, 107, 163, 0.24);
+  color: #3d6ba3;
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.06);
 }
 
-.settingsButton:active {
-  transform: translateY(0);
-  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.2);
+.settingsButton {
+  width: 42px;
+  padding: 0;
 }
 
-.settingsButton:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-}
-
-.settingsButton .icon {
-  color: currentColor;
-}
-
-.settingsLabel {
-  display: none;
-}
-
-/* ============================================================================
-   Mobile Responsiveness - Requirement 9.1, 9.2, 9.5
-   ============================================================================ */
-
-/* Small mobile devices (320px - 480px) */
-@media (max-width: 480px) {
-  .toolbar {
-    padding: 10px 12px;
-    gap: 12px;
+@media (max-width: 900px) {
+  .hero {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .layoutLabel {
-    display: none; /* Hide label on very small screens */
-  }
-
-  .settingsLabel {
-    display: none; /* Show only icon on mobile */
-  }
-
-  .toggleButton {
-    padding: 10px;
+  .actions {
+    justify-content: flex-start;
   }
 }
 
-/* Medium mobile devices (481px - 767px) */
-@media (min-width: 481px) and (max-width: 767px) {
-  .layoutLabel {
-    font-size: 0.8125rem;
+@media (max-width: 640px) {
+  .surface {
+    padding: 14px;
+    border-radius: 0 0 20px 20px;
   }
 
-  .settingsLabel {
-    display: none; /* Show only icon on medium mobile */
+  .actions {
+    gap: 8px;
   }
 
-}
-
-/* Tablet and desktop (768px+) */
-@media (min-width: 768px) {
-  .toolbar {
-    padding: 14px 20px;
+  .scopeGroup {
+    width: 100%;
   }
 
-  .layoutLabel {
-    font-size: 0.9375rem;
+  .scopeButton {
+    flex: 1;
+    width: 100%;
   }
 
-}
-
-/* ============================================================================
-   Accessibility - Requirement 13.1, 13.2, 13.10
-   ============================================================================ */
-
-/* Ensure visible focus indicators */
-.toggleButton:focus-visible,
-.settingsButton:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-}
-
-/* High contrast mode support */
-@media (prefers-contrast: high) {
-  .toolbar {
-    border-bottom-width: 2px;
-  }
-
-  .toggleButton,
-  .settingsButton {
-    border-width: 2px;
-  }
-}
-
-/* Reduced motion support */
-@media (prefers-reduced-motion: reduce) {
-  .icon,
-  .toggleButton,
-  .settingsButton {
-    transition: none;
+  .layoutButton {
+    flex: 1;
+    justify-content: center;
   }
 }

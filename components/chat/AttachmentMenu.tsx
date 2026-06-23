@@ -1,9 +1,7 @@
 'use client';
-
-import { useRef } from 'react';
 import {
-  FileText, Image, Camera, Mic, User, BarChart2,
-  Calendar, Sticker, BookOpen, Zap, X
+  FileText, Image as ImageIcon, Camera, Mic, User, BarChart2,
+  Calendar, Zap
 } from 'lucide-react';
 
 interface AttachmentMenuProps {
@@ -18,15 +16,13 @@ interface AttachmentMenuProps {
 }
 
 const MENU_ITEMS = [
-  { icon: <FileText size={20} />, label: 'Document', color: '#7c3aed', bg: 'rgba(124,58,237,0.12)', key: 'file' },
-  { icon: <Image size={20} />, label: 'Photos & Videos', color: '#3b82f6', bg: 'rgba(59,130,246,0.12)', key: 'photo' },
+  { icon: <FileText size={20} />, label: 'Document', color: '#2459b2', bg: 'rgba(36,89,178,0.12)', key: 'file' },
+  { icon: <ImageIcon size={20} />, label: 'Photos & Videos', color: '#2459b2', bg: 'rgba(36,89,178,0.12)', key: 'photo' },
   { icon: <Camera size={20} />, label: 'Camera', color: '#ef4444', bg: 'rgba(239,68,68,0.12)', key: 'camera' },
   { icon: <Mic size={20} />, label: 'Audio', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', key: 'voice' },
-  { icon: <User size={20} />, label: 'Contact', color: '#10b981', bg: 'rgba(16,185,129,0.12)', key: 'contact' },
-  { icon: <BarChart2 size={20} />, label: 'Poll', color: '#6366f1', bg: 'rgba(99,102,241,0.12)', key: 'poll' },
+  { icon: <User size={20} />, label: 'Contact', color: '#4c7fc4', bg: 'rgba(76,127,196,0.12)', key: 'contact' },
+  { icon: <BarChart2 size={20} />, label: 'Poll', color: '#1e4d91', bg: 'rgba(99,102,241,0.12)', key: 'poll' },
   { icon: <Calendar size={20} />, label: 'Event', color: '#ec4899', bg: 'rgba(236,72,153,0.12)', key: 'event' },
-  { icon: <Sticker size={20} />, label: 'Sticker', color: '#06b6d4', bg: 'rgba(6,182,212,0.12)', key: 'sticker' },
-  { icon: <BookOpen size={20} />, label: 'Catalogue', color: '#84cc16', bg: 'rgba(132,204,22,0.12)', key: 'catalogue' },
   { icon: <Zap size={20} />, label: 'Quick Replies', color: '#f97316', bg: 'rgba(249,115,22,0.12)', key: 'quick' },
 ];
 
@@ -39,8 +35,6 @@ export default function AttachmentMenu({ onClose, onSelectFile, onSelectPhoto, o
     poll: onSelectPoll || (() => {}),
     contact: onSelectContact || (() => {}),
     event: onSelectEvent || (() => {}),
-    sticker: () => {},
-    catalogue: () => {},
     quick: onQuickReply || (() => {}),
   };
 
@@ -78,3 +72,5 @@ export default function AttachmentMenu({ onClose, onSelectFile, onSelectPhoto, o
     </div>
   );
 }
+
+

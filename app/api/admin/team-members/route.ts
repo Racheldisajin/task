@@ -118,6 +118,7 @@ export async function GET(req: NextRequest) {
           u.full_name,
           u.avatar,
           u.job_position,
+          u.organization,
           u.email
         FROM org_unit_staff ous
         JOIN users u ON ous.username = u.username
@@ -133,6 +134,7 @@ export async function GET(req: NextRequest) {
           u.full_name,
           u.avatar,
           u.job_position,
+          u.organization,
           u.email
         FROM org_unit_staff ous
         JOIN users u ON ous.username = u.username
@@ -149,15 +151,15 @@ export async function GET(req: NextRequest) {
     // All visible employees in the active workspace; fallback to active users only if workspace is unavailable
     const employees = workspaceContext.activeWorkspace
       ? await query<any[]>(`
-          SELECT DISTINCT
-            u.username, u.full_name, u.avatar, u.job_position, u.email
+      SELECT DISTINCT
+            u.username, u.full_name, u.avatar, u.job_position, u.organization, u.email
           FROM workspace_members wm
           JOIN users u ON u.username = wm.username
           WHERE wm.workspace_id = ? AND u.is_active = 1
           ORDER BY u.full_name ASC, u.username ASC
         `, [workspaceContext.activeWorkspace.workspace_id])
       : await query<any[]>(`
-          SELECT username, full_name, avatar, job_position, email
+          SELECT username, full_name, avatar, job_position, organization, email
           FROM users WHERE is_active = 1
           ORDER BY full_name ASC
         `);
@@ -292,7 +294,7 @@ export async function PUT(req: NextRequest) {
 
   try {
     await ensureTable();
-    const { org_unit_id, username, role, is_primary } = await req.json();
+    const { org_unit_id, new_org_unit_id, username, role, is_primary } = await req.json();
 
     if (!org_unit_id || !username || !role) {
       return NextResponse.json({ success: false, error: 'Missing required fields: org_unit_id, username, role' }, { status: 400 });
@@ -304,19 +306,48 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid role. Must be: staff, support, leader, manager, owner, or direktur' }, { status: 400 });
     }
 
+    const targetOrgUnitId = new_org_unit_id ? Number(new_org_unit_id) : Number(org_unit_id);
+    const sourceOrgUnitId = Number(org_unit_id);
+
     // If this is set as primary, remove primary flag from other assignments
     if (is_primary) {
       await query('UPDATE org_unit_staff SET is_primary = FALSE WHERE username = ?', [username]);
     }
 
-    // Update the role and primary flag for this specific assignment
-    const result = await query(
-      'UPDATE org_unit_staff SET role = ?, is_primary = ?, assigned_at = CURRENT_TIMESTAMP WHERE org_unit_id = ? AND username = ?',
-      [role.toLowerCase(), is_primary || false, org_unit_id, username]
-    );
+    if (targetOrgUnitId !== sourceOrgUnitId) {
+      const targetExists = await query<any[]>(
+        'SELECT id FROM org_unit_staff WHERE org_unit_id = ? AND username = ? LIMIT 1',
+        [targetOrgUnitId, username]
+      );
 
-    if ((result as any).affectedRows === 0) {
-      return NextResponse.json({ success: false, error: 'Assignment not found' }, { status: 404 });
+      if (targetExists.length > 0) {
+        await query(
+          'UPDATE org_unit_staff SET role = ?, is_primary = ?, assigned_at = CURRENT_TIMESTAMP WHERE org_unit_id = ? AND username = ?',
+          [role.toLowerCase(), is_primary || false, targetOrgUnitId, username]
+        );
+        await query(
+          'DELETE FROM org_unit_staff WHERE org_unit_id = ? AND username = ?',
+          [sourceOrgUnitId, username]
+        );
+      } else {
+        const result = await query(
+          'UPDATE org_unit_staff SET org_unit_id = ?, role = ?, is_primary = ?, assigned_at = CURRENT_TIMESTAMP WHERE org_unit_id = ? AND username = ?',
+          [targetOrgUnitId, role.toLowerCase(), is_primary || false, sourceOrgUnitId, username]
+        );
+
+        if ((result as any).affectedRows === 0) {
+          return NextResponse.json({ success: false, error: 'Assignment not found' }, { status: 404 });
+        }
+      }
+    } else {
+      const result = await query(
+        'UPDATE org_unit_staff SET role = ?, is_primary = ?, assigned_at = CURRENT_TIMESTAMP WHERE org_unit_id = ? AND username = ?',
+        [role.toLowerCase(), is_primary || false, sourceOrgUnitId, username]
+      );
+
+      if ((result as any).affectedRows === 0) {
+        return NextResponse.json({ success: false, error: 'Assignment not found' }, { status: 404 });
+      }
     }
 
     // If this is primary assignment, update user's job_position and organization

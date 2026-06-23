@@ -2,6 +2,7 @@ import { query } from '@/lib/db';
 import { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { LogModel } from './LogModel';
 import { firstCsvItem, normalizeCsvList, normalizeText } from '@/lib/normalizers';
+import { composeAssetBundle } from '@/lib/documentation';
 
 export interface Project extends RowDataPacket {
   id: number;
@@ -14,7 +15,9 @@ export interface Project extends RowDataPacket {
   status: 'Planning' | 'Active' | 'On Hold' | 'Closed';
   notes: string | null;
   url: string | null;
+  accounts: string | null;
   brief: string | null;
+  asset_bundle: string | null;
   progress: number;
   start_date: Date | null;
   due_date: Date | null;
@@ -34,7 +37,9 @@ export interface CreateProjectData {
   status?: string;
   notes?: string;
   url?: string;
+  accounts?: string;
   brief?: string;
+  asset_bundle?: string;
   division?: string;
   org_unit_id?: number;
   visibility?: string;
@@ -49,7 +54,9 @@ export interface UpdateProjectData {
   status?: string;
   notes?: string;
   url?: string;
+  accounts?: string;
   brief?: string;
+  asset_bundle?: string;
 }
 
 export class ProjectModel {
@@ -100,7 +107,15 @@ export class ProjectModel {
       const status = normalizeText(data.status) || 'Planning';
       const notes = normalizeText(data.notes);
       const url = normalizeText(data.url);
+      const accounts = normalizeText(data.accounts);
       const brief = normalizeText(data.brief);
+      const assetBundle = composeAssetBundle({
+        notes,
+        url,
+        accounts,
+        brief,
+        asset_bundle: normalizeText(data.asset_bundle)
+      });
 
       if (!projectName) {
         return { success: false, error: 'Project name is required' };
@@ -117,8 +132,8 @@ export class ProjectModel {
       const createdById = data.created_by_id || null;
 
       await query<ResultSetHeader>(
-        `INSERT INTO projects (project_id, workspace_id, project_name, category, owner, assignees, status, notes, url, brief, start_date, version, created_by, visibility) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO projects (project_id, workspace_id, project_name, category, owner, assignees, status, notes, url, accounts, brief, asset_bundle, start_date, version, created_by, visibility) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           projectId,
           workspaceId,
@@ -129,7 +144,9 @@ export class ProjectModel {
           status,
           notes,
           url,
+          accounts,
           brief,
+          assetBundle,
           status === 'Active' ? new Date() : null,
           1, // Start with version 1
           createdById,
@@ -172,7 +189,9 @@ export class ProjectModel {
         status: data.status !== undefined ? normalizeText(data.status) || '' : undefined,
         notes: data.notes !== undefined ? normalizeText(data.notes) || '' : undefined,
         url: data.url !== undefined ? normalizeText(data.url) || '' : undefined,
+        accounts: data.accounts !== undefined ? normalizeText(data.accounts) || '' : undefined,
         brief: data.brief !== undefined ? normalizeText(data.brief) || '' : undefined,
+        asset_bundle: data.asset_bundle !== undefined ? normalizeText(data.asset_bundle) || '' : undefined,
       };
 
       const resolvedOwner =
@@ -223,9 +242,17 @@ export class ProjectModel {
         updates.push('url = ?');
         values.push(nextData.url || null);
       }
+      if (nextData.accounts !== undefined) {
+        updates.push('accounts = ?');
+        values.push(nextData.accounts || null);
+      }
       if (nextData.brief !== undefined) {
         updates.push('brief = ?');
         values.push(nextData.brief || null);
+      }
+      if (nextData.asset_bundle !== undefined) {
+        updates.push('asset_bundle = ?');
+        values.push(nextData.asset_bundle || null);
       }
 
       if (updates.length === 0) {
@@ -239,7 +266,11 @@ export class ProjectModel {
         resolvedOwner !== undefined ||
         nextData.assignees !== undefined ||
         nextData.status !== undefined ||
-        (nextData.brief !== undefined && nextData.brief !== oldProject.brief);
+        nextData.notes !== undefined ||
+        nextData.url !== undefined ||
+        nextData.accounts !== undefined ||
+        (nextData.brief !== undefined && nextData.brief !== oldProject.brief) ||
+        (nextData.asset_bundle !== undefined && nextData.asset_bundle !== oldProject.asset_bundle);
 
       if (shouldIncrementVersion) {
         updates.push('version = version + 1');
@@ -261,8 +292,20 @@ export class ProjectModel {
         if (nextData.status !== undefined && nextData.status !== oldProject.status) {
           changes.push({ field: 'Status', oldValue: oldProject.status, newValue: nextData.status });
         }
+        if (nextData.notes !== undefined && nextData.notes !== oldProject.notes) {
+          changes.push({ field: 'Notes', oldValue: oldProject.notes || '', newValue: nextData.notes || '' });
+        }
+        if (nextData.url !== undefined && nextData.url !== oldProject.url) {
+          changes.push({ field: 'URLs', oldValue: oldProject.url || '', newValue: nextData.url || '' });
+        }
+        if (nextData.accounts !== undefined && nextData.accounts !== oldProject.accounts) {
+          changes.push({ field: 'Accounts', oldValue: oldProject.accounts || '', newValue: nextData.accounts || '' });
+        }
         if (nextData.brief !== undefined && nextData.brief !== oldProject.brief) {
           changes.push({ field: 'Brief/Revisi', oldValue: oldProject.brief || '', newValue: nextData.brief || '' });
+        }
+        if (nextData.asset_bundle !== undefined && nextData.asset_bundle !== oldProject.asset_bundle) {
+          changes.push({ field: 'Documentation/Assets', oldValue: oldProject.asset_bundle || '', newValue: nextData.asset_bundle || '' });
         }
 
         for (const change of changes) {

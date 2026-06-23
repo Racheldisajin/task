@@ -3,18 +3,18 @@
 ═══════════════════════════════════════════ */
 :root {
   /* Brand - Soft Navy Blue Palette */
-  --brand:       #4a7ba5;
-  --brand-dark:  #2c5779;
-  --brand-mid:   #85b8e0;
-  --brand-light: #bed9f0;
-  --brand-bg:    #e8f0f7;
-  --brand-alpha: rgba(74,123,165,0.12);
-  --brand-glow:  rgba(74,123,165,0.22);
+  --brand:       #2459b2;
+  --brand-dark:  #143b78;
+  --brand-mid:   #7da5e9;
+  --brand-light: #d9e6fb;
+  --brand-bg:    #eef4fd;
+  --brand-alpha: rgba(36,89,178,0.12);
+  --brand-glow:  rgba(36,89,178,0.22);
 
   /* Primary (alias for brand) */
-  --primary:      #4a7ba5;
-  --primary-dark: #2c5779;
-  --primary-light: #85b8e0;
+  --primary:      #2459b2;
+  --primary-dark: #143b78;
+  --primary-light: #7da5e9;
 
   /* Status */
   --success: #10b981;
@@ -47,10 +47,10 @@
 
   /* Shadows */
   --sh-xs: 0 1px 3px rgba(0,0,0,0.06);
-  --sh-sm: 0 2px 10px rgba(74,123,165,0.10), 0 1px 4px rgba(0,0,0,0.05);
-  --sh-md: 0 6px 20px rgba(74,123,165,0.12), 0 2px 8px rgba(0,0,0,0.06);
-  --sh-lg: 0 14px 36px rgba(74,123,165,0.15), 0 4px 14px rgba(0,0,0,0.07);
-  --sh-brand: 0 4px 18px rgba(74,123,165,0.30);
+  --sh-sm: 0 2px 10px rgba(36,89,178,0.10), 0 1px 4px rgba(0,0,0,0.05);
+  --sh-md: 0 6px 20px rgba(36,89,178,0.12), 0 2px 8px rgba(0,0,0,0.06);
+  --sh-lg: 0 14px 36px rgba(36,89,178,0.15), 0 4px 14px rgba(0,0,0,0.07);
+  --sh-brand: 0 4px 18px rgba(36,89,178,0.30);
 
   /* Radii */
   --r1: 8px;
@@ -155,3 +155,4 @@ h1, h2, h3, h4, h5 {
   html { font-size: 14px; }
   .container { padding: 0 16px; }
 }
+

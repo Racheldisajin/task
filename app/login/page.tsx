@@ -116,7 +116,7 @@ function LoginContent() {
             </svg>
           </div>
 
-          <h1 className={styles.title}>inyourtask</h1>
+          <h1 className={styles.title}>rayspace</h1>
           <p className={styles.subtitle}>Sign in to your workspace</p>
 
           {googleError && (
@@ -139,14 +139,14 @@ function LoginContent() {
 
           <form onSubmit={handleSubmit} className={styles.form}>
             <div className={styles.inputGroup}>
-              <label className={styles.label}>Username</label>
+              <label className={styles.label}>Username / Email</label>
               <div className={styles.inputWrapper}>
                 <User size={20} className={styles.inputIcon} />
                 <input
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="username"
+                  placeholder="username atau email"
                   required
                   autoFocus
                   className={styles.input}
@@ -200,7 +200,7 @@ function LoginContent() {
           </button>
 
           <p className={styles.helperText}>
-            Use your username and password to continue. For Google sign-in, browser login works after OAuth is configured.
+            Use your username or email and password to continue. For Google sign-in, browser login works after OAuth is configured.
           </p>
         </section>
       </div>

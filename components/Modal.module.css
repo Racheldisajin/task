@@ -14,7 +14,9 @@
 .content {
   width: min(100%, 760px);
   max-height: min(92vh, 940px);
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.98));
   border: 1px solid rgba(203, 213, 225, 0.8);
   border-radius: 28px;
@@ -39,14 +41,15 @@
 
 .titleWrap h2 {
   margin: 6px 0 6px;
-  font-size: 28px;
+  font-size: 26px;
   line-height: 1.05;
 }
 
 .titleWrap p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 13px;
+  max-width: 52ch;
 }
 
 .eyebrow {
@@ -106,12 +109,30 @@
   cursor: pointer;
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
 .body {
-  padding: 24px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 22px;
 }
 
 .formGroup {
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .formGroup label {
@@ -119,10 +140,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
-  font-size: 13px;
+  margin-bottom: 6px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-secondary);
+  letter-spacing: 0.01em;
 }
 
 .formGroup label .labelText {
@@ -136,8 +158,8 @@
 .formGroup textarea {
   width: 100%;
   border: 1px solid rgba(203, 213, 225, 0.9);
-  border-radius: 18px;
-  padding: 13px 14px;
+  border-radius: 14px;
+  padding: 12px 13px;
   background: rgba(255, 255, 255, 0.9);
   color: var(--text);
   font: inherit;
@@ -155,7 +177,7 @@
 }
 
 .formGroup textarea {
-  min-height: 96px;
+  min-height: 88px;
   resize: vertical;
 }
 
@@ -170,7 +192,7 @@
 .grid2,
 .grid3 {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .grid2 {
@@ -218,9 +240,9 @@
 .selectionCard,
 .summaryCard {
   border: 1px solid rgba(203, 213, 225, 0.9);
-  border-radius: 22px;
+  border-radius: 18px;
   background: rgba(255, 255, 255, 0.82);
-  padding: 14px;
+  padding: 12px;
 }
 
 .selectionHeader {
@@ -228,8 +250,8 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
-  font-size: 12px;
+  margin-bottom: 10px;
+  font-size: 11px;
   color: var(--text-secondary);
 }
 
@@ -237,9 +259,97 @@
   color: var(--text);
 }
 
-.optionGrid {
+.groupStack {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.groupBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.groupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.groupHeader strong {
+  font-size: 10px;
+  font-weight: 800;
+  color: #2563eb;
+  background: rgba(59, 130, 246, 0.1);
+  border-radius: 999px;
+  padding: 3px 8px;
+  letter-spacing: 0;
+}
+
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.searchInputWrap {
+  position: relative;
+  flex: 1;
+}
+
+.searchInputWrap svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.searchInputWrap input {
+  width: 100%;
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  border-radius: 14px;
+  background: rgba(248, 250, 252, 0.9);
+  padding: 10px 12px 10px 34px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.searchInputWrap input:focus {
+  outline: none;
+  border-color: rgba(59, 130, 246, 0.7);
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+}
+
+.searchClearBtn {
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  background: rgba(255, 255, 255, 0.9);
+  color: #475569;
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.searchClearBtn:hover {
+  background: rgba(241, 245, 249, 0.95);
+}
+
+.optionGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -247,20 +357,28 @@
   border: 1px solid rgba(203, 213, 225, 0.9);
   background: rgba(248, 250, 252, 0.86);
   color: var(--text);
-  border-radius: 999px;
-  padding: 9px 12px;
+  border-radius: 14px;
+  padding: 9px 10px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  min-width: 0;
 }
 
 .optionChipActive {
   background: linear-gradient(135deg, rgba(59, 130, 246, 0.18), rgba(59, 130, 246, 0.08));
   border-color: rgba(59, 130, 246, 0.45);
   color: var(--primary-dark);
+}
+
+.optionChip span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .summaryLabel {
@@ -301,7 +419,7 @@
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  padding: 18px 24px 24px;
+  padding: 16px 24px 20px;
   background: rgba(255, 255, 255, 0.94);
   border-top: 1px solid rgba(226, 232, 240, 0.8);
   backdrop-filter: blur(16px);
@@ -311,9 +429,9 @@
 
 .btn,
 .btnPrimary {
-  min-height: 48px;
-  padding: 0 18px;
-  border-radius: 16px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
   border: 1px solid transparent;
   font: inherit;
   font-weight: 700;
@@ -350,6 +468,52 @@
   box-shadow: 0 2px 8px rgba(124, 58, 237, 0.3);
 }
 
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 0 20px;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.78);
+  background: rgba(249, 250, 251, 0.92);
+}
+
+.tabBtn {
+  padding: 11px 14px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #6b7280;
+  font-weight: 600;
+  font-size: 0.84rem;
+  cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+  transition: all 150ms;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tabBtnActive {
+  color: #2459b2;
+  border-bottom-color: #2459b2;
+  font-weight: 700;
+}
+
+.tabCount {
+  padding: 2px 7px;
+  background: rgba(36,89,178,0.1);
+  color: #2459b2;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.workflowBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 24px 16px;
+}
+
 @media (max-width: 768px) {
   .modal {
     align-items: flex-end;
@@ -358,25 +522,59 @@
 
   .content {
     width: 100%;
-    max-height: min(92vh, 900px);
-    border-radius: 28px 28px 0 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 24px 24px 0 0;
   }
 
   .header {
-    padding: 20px 18px 16px;
-    border-radius: 28px 28px 0 0;
+    padding: 18px 16px 14px;
+    border-radius: 24px 24px 0 0;
+    gap: 10px;
+  }
+
+  .headerActions {
+    gap: 4px;
+  }
+
+  .aiBtn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .aiBtn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .aiAutoFillBtn {
+    padding: 7px 10px;
+    font-size: 11px;
+    border-radius: 11px;
+  }
+
+  .minimizeBtn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .closeBtn {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
   }
 
   .titleWrap h2 {
-    font-size: 22px;
+    font-size: 21px;
   }
 
   .titleWrap p {
-    font-size: 13px;
+    font-size: 12px;
   }
 
   .body {
-    padding: 18px;
+    padding: 14px 16px 16px;
   }
 
   .grid2,
@@ -385,22 +583,53 @@
   }
 
   .optionGrid {
-    gap: 10px;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .groupHeader {
+    font-size: 10px;
+  }
+
+  .searchRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .searchClearBtn {
+    width: 100%;
   }
 
   .optionChip {
     width: 100%;
     justify-content: flex-start;
-    border-radius: 16px;
+    border-radius: 14px;
   }
 
   .footer {
-    padding: 16px 18px calc(18px + env(safe-area-inset-bottom));
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+    gap: 8px;
   }
 
   .btn,
   .btnPrimary {
     flex: 1;
+    min-height: 42px;
+    border-radius: 13px;
+    padding: 0 14px;
+  }
+
+  .tabs {
+    padding: 0 16px;
+  }
+
+  .tabBtn {
+    padding: 10px 12px;
+    font-size: 0.8rem;
+  }
+
+  .workflowBody {
+    padding: 0 16px 14px;
   }
 }
 

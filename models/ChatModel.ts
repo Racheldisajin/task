@@ -262,8 +262,10 @@ export class ChatModel {
 
   // ── Messages ──────────────────────────────
 
-  static async getMessages(convId: string, limit: number = 50, before?: string): Promise<Message[]> {
+  static async getMessages(convId: string, limit: number = 50, before?: string, sessionId?: string | null): Promise<Message[]> {
     const numLimit = Math.max(1, Math.min(1000, typeof limit === 'number' ? limit : parseInt(String(limit), 10) || 50));
+    const sessionClause = sessionId ? 'AND m.session_id = ?' : '';
+    const sessionParams = sessionId ? [sessionId] : [];
     
     if (before && before !== 'null' && before !== 'undefined') {
       return query<Message[]>(`
@@ -273,9 +275,10 @@ export class ChatModel {
         LEFT JOIN users u ON u.username = m.sender
         LEFT JOIN chat_messages rm ON rm.msg_id = m.reply_to
         WHERE m.conv_id = ? AND m.created_at < (SELECT created_at FROM chat_messages WHERE msg_id = ?)
+          ${sessionClause}
           AND m.is_deleted = 0
         ORDER BY m.created_at DESC LIMIT ${numLimit}
-      `, [convId, before]);
+      `, [convId, before, ...sessionParams]);
     }
     const rows = await query<Message[]>(`
       SELECT m.*, u.avatar AS sender_avatar, u.full_name AS sender_full_name,
@@ -284,9 +287,29 @@ export class ChatModel {
       LEFT JOIN users u ON u.username = m.sender
       LEFT JOIN chat_messages rm ON rm.msg_id = m.reply_to
       WHERE m.conv_id = ? AND m.is_deleted = 0
+      ${sessionClause}
       ORDER BY m.created_at DESC LIMIT ${numLimit}
-    `, [convId]);
+    `, [convId, ...sessionParams]);
     return rows.reverse();
+  }
+
+  static async refreshConversationLastMessage(convId: string): Promise<void> {
+    const rows = await query<Array<{ content: string | null; created_at: Date | null }>>(
+      `SELECT content, created_at
+       FROM chat_messages
+       WHERE conv_id = ? AND is_deleted = 0
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [convId]
+    );
+
+    const latest = rows[0] || null;
+    await query(
+      `UPDATE chat_conversations
+       SET last_message = ?, last_msg_at = ?
+       WHERE conv_id = ?`,
+      [latest?.content ? String(latest.content).substring(0, 200) : null, latest?.created_at || null, convId]
+    );
   }
 
   static async sendMessage(

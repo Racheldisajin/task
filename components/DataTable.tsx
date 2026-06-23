@@ -46,6 +46,14 @@ function preview(value?: string | null, max = 88) {
   return value.length > max ? `${value.slice(0, max)}...` : value;
 }
 
+function countLines(value?: string | null) {
+  return value ? value.split('\n').map((line) => line.trim()).filter(Boolean).length : 0;
+}
+
+function getCategoryTag(project: any) {
+  return project.category_tag || project.categoryTag || '';
+}
+
 function priorityClass(priority: string, classes: Record<string, string>) {
   switch (priority) {
     case 'Urgent':
@@ -143,13 +151,13 @@ function renderTaskRow(
           <div className={styles.primaryTitle}>{taskName}</div>
           {(isColumnVisible('brief', visibleColumns) || isColumnVisible('notes', visibleColumns)) && (
             <div className={styles.previewText}>
-              {preview(task.brief || task.notes || 'Belum ada brief atau notes.')}
+              {preview(task.asset_bundle || task.brief || task.notes || task.accounts || 'Belum ada dokumentasi.')}
             </div>
           )}
-          {isColumnVisible('url', visibleColumns) && task.url && (
+          {isColumnVisible('url', visibleColumns) && (task.url || task.accounts) && (
             <div className={styles.inlineMeta}>
               <Link2 size={14} />
-              {task.url.split('\n').filter(Boolean).length} link
+              {countLines(task.asset_bundle || task.url || task.accounts)} item docs
             </div>
           )}
         </td>
@@ -254,20 +262,41 @@ function renderProjectRow(
           <div className={styles.primaryTitle}>{project.project_name}</div>
           {(isColumnVisible('brief', visibleColumns) || isColumnVisible('notes', visibleColumns)) && (
             <div className={styles.previewText}>
-              {preview(project.brief || project.notes || 'Belum ada brief.')}
+              {preview(project.asset_bundle || project.brief || project.notes || project.accounts || 'Belum ada dokumentasi.')}
             </div>
           )}
-          {isColumnVisible('url', visibleColumns) && project.url && (
+          {isColumnVisible('url', visibleColumns) && (project.url || project.accounts) && (
             <div className={styles.inlineMeta}>
               <Link2 size={14} />
-              {project.url.split('\n').filter(Boolean).length} link
+              {countLines(project.asset_bundle || project.url || project.accounts)} item docs
             </div>
           )}
         </td>
       )}
       
       {isColumnVisible('category', visibleColumns) && (
-        <td><strong>{project.category}</strong></td>
+        <td>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <strong>{project.category}</strong>
+            {getCategoryTag(project) ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '3px 8px',
+                  borderRadius: 999,
+                  fontSize: '0.6875rem',
+                  fontWeight: 700,
+                  background: 'rgba(61,107,163,0.10)',
+                  color: '#3d6ba3',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {getCategoryTag(project)}
+              </span>
+            ) : null}
+          </div>
+        </td>
       )}
       
       {isColumnVisible('owner', visibleColumns) && (

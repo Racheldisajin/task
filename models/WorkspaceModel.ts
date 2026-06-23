@@ -64,7 +64,7 @@ function normalizeWorkspaceName(name: string | null | undefined) {
 
 function roleFromUser(user: { role?: string | null }): WorkspaceMemberRole {
   const role = String(user.role || '').toLowerCase();
-  if (role === 'admin') return 'owner';
+  if (role === 'admin') return 'admin';
   return 'member';
 }
 
@@ -89,15 +89,37 @@ export class WorkspaceModel {
         w.name,
         w.description,
         w.type,
-        wm.role,
-        wm.is_primary,
+        CASE
+          WHEN LOWER(COALESCE(w.owner_username, '')) = LOWER(?) THEN 'owner'
+          WHEN LOWER(COALESCE(wm.role, '')) = 'owner' THEN 'owner'
+          WHEN LOWER(COALESCE(wm.role, '')) = 'admin' THEN 'admin'
+          WHEN LOWER(COALESCE(wm.role, '')) = 'manager' THEN 'manager'
+          WHEN LOWER(COALESCE(wm.role, '')) = 'guest' THEN 'guest'
+          ELSE 'member'
+        END AS role,
+        CASE
+          WHEN LOWER(COALESCE(w.owner_username, '')) = LOWER(?) THEN 1
+          ELSE COALESCE(wm.is_primary, 0)
+        END AS is_primary,
         w.is_active,
         w.created_at
-      FROM workspace_members wm
-      JOIN workspaces w ON w.workspace_id = wm.workspace_id
-      WHERE wm.username = ? AND w.is_active = 1
-      ORDER BY wm.is_primary DESC, w.created_at ASC, w.name ASC
-    `, [username]);
+      FROM workspaces w
+      LEFT JOIN workspace_members wm
+        ON wm.workspace_id = w.workspace_id
+       AND LOWER(wm.username) = LOWER(?)
+      WHERE w.is_active = 1
+        AND (
+          LOWER(COALESCE(w.owner_username, '')) = LOWER(?)
+          OR wm.username IS NOT NULL
+        )
+      ORDER BY
+        CASE
+          WHEN LOWER(COALESCE(w.owner_username, '')) = LOWER(?) THEN 1
+          ELSE COALESCE(wm.is_primary, 0)
+        END DESC,
+        w.created_at ASC,
+        w.name ASC
+    `, [username, username, username, username, username]);
   }
 
   static async getWorkspaceById(workspaceId: string): Promise<Workspace | null> {
@@ -105,6 +127,21 @@ export class WorkspaceModel {
       'SELECT * FROM workspaces WHERE workspace_id = ? AND is_active = 1',
       [workspaceId]
     );
+    return rows[0] || null;
+  }
+
+  static async getRaymaizingWorkspace(): Promise<Workspace | null> {
+    const rows = await query<Workspace[]>(`
+      SELECT *
+      FROM workspaces
+      WHERE is_active = 1
+        AND (
+          LOWER(name) = 'raymaizing'
+          OR LOWER(slug) = 'raymaizing'
+        )
+      ORDER BY created_at ASC
+      LIMIT 1
+    `);
     return rows[0] || null;
   }
 
@@ -127,23 +164,69 @@ export class WorkspaceModel {
 
   static async getWorkspaceMemberUsernames(workspaceId: string): Promise<string[]> {
     const rows = await query<Array<{ username: string }>>(
-      'SELECT username FROM workspace_members WHERE workspace_id = ?',
-      [workspaceId]
+      `SELECT username
+       FROM workspace_members
+       WHERE workspace_id = ?
+       UNION
+       SELECT owner_username AS username
+       FROM workspaces
+       WHERE workspace_id = ? AND owner_username IS NOT NULL AND owner_username != ''`,
+      [workspaceId, workspaceId]
     );
-    return rows.map(row => row.username);
+    return Array.from(new Set(rows.map(row => String(row.username || '').trim()).filter(Boolean)));
   }
 
   static async getWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]> {
-    return await query<WorkspaceMember[]>(
-      'SELECT * FROM workspace_members WHERE workspace_id = ? ORDER BY is_primary DESC, joined_at ASC',
-      [workspaceId]
+    const rows = await query<WorkspaceMember[]>(
+      `SELECT
+        wm.id,
+        wm.workspace_id,
+        wm.username,
+        CASE
+          WHEN LOWER(COALESCE(w.owner_username, '')) = LOWER(wm.username) THEN 'owner'
+          ELSE wm.role
+        END AS role,
+        CASE
+          WHEN LOWER(COALESCE(w.owner_username, '')) = LOWER(wm.username) THEN 1
+          ELSE wm.is_primary
+        END AS is_primary,
+        wm.joined_at,
+        wm.joined_by
+       FROM workspace_members wm
+       JOIN workspaces w ON w.workspace_id = wm.workspace_id
+       WHERE wm.workspace_id = ?
+       UNION ALL
+       SELECT
+         0 AS id,
+         w.workspace_id,
+         w.owner_username AS username,
+         'owner' AS role,
+         1 AS is_primary,
+         NOW() AS joined_at,
+         w.created_by AS joined_by
+       FROM workspaces w
+       WHERE w.workspace_id = ?
+         AND LOWER(COALESCE(w.owner_username, '')) != ''
+         AND NOT EXISTS (
+           SELECT 1
+           FROM workspace_members wm2
+           WHERE wm2.workspace_id = w.workspace_id
+             AND LOWER(wm2.username) = LOWER(w.owner_username)
+         )`,
+      [workspaceId, workspaceId]
     );
+    return rows.sort((a, b) => {
+      const primaryDelta = Number(b.is_primary ? 1 : 0) - Number(a.is_primary ? 1 : 0);
+      if (primaryDelta !== 0) return primaryDelta;
+      return new Date(String(a.joined_at || '')).getTime() - new Date(String(b.joined_at || '')).getTime();
+    });
   }
 
   static async ensureUserWorkspace(user: {
     username: string;
     full_name?: string | null;
     organization?: string | null;
+    role?: string | null;
   }): Promise<WorkspaceListItem | null> {
     const existing = await this.getUserWorkspaces(user.username);
     if (existing.length > 0) return existing[0];
@@ -240,15 +323,57 @@ export class WorkspaceModel {
 
   static async getWorkspaceMember(workspaceId: string, username: string): Promise<WorkspaceMember | null> {
     const rows = await query<WorkspaceMember[]>(
-      'SELECT * FROM workspace_members WHERE workspace_id = ? AND username = ? LIMIT 1',
+      `
+      SELECT
+        wm.*,
+        CASE
+          WHEN LOWER(COALESCE(w.owner_username, '')) = LOWER(wm.username) THEN 'owner'
+          ELSE wm.role
+        END AS role,
+        CASE
+          WHEN LOWER(COALESCE(w.owner_username, '')) = LOWER(wm.username) THEN 1
+          ELSE wm.is_primary
+        END AS is_primary
+      FROM workspace_members wm
+      JOIN workspaces w ON w.workspace_id = wm.workspace_id
+      WHERE wm.workspace_id = ? AND LOWER(wm.username) = LOWER(?)
+      LIMIT 1
+      `,
       [workspaceId, username]
     );
-    return rows[0] || null;
+
+    if (rows.length > 0) {
+      return rows[0];
+    }
+
+    const ownerRows = await query<WorkspaceMember[]>(
+      `
+      SELECT
+        0 AS id,
+        w.workspace_id,
+        w.owner_username AS username,
+        'owner' AS role,
+        1 AS is_primary,
+        NOW() AS joined_at,
+        w.created_by AS joined_by
+      FROM workspaces w
+      WHERE w.workspace_id = ? AND LOWER(COALESCE(w.owner_username, '')) = LOWER(?)
+      LIMIT 1
+      `,
+      [workspaceId, username]
+    );
+    return ownerRows[0] || null;
   }
 
   static async isWorkspaceAdmin(workspaceId: string, username: string): Promise<boolean> {
+    const owner = await query<Array<{ workspace_id: string }>>(
+      'SELECT workspace_id FROM workspaces WHERE workspace_id = ? AND LOWER(COALESCE(owner_username, "")) = LOWER(?) LIMIT 1',
+      [workspaceId, username]
+    );
+    if (owner.length > 0) return true;
+
     const member = await this.getWorkspaceMember(workspaceId, username);
-    return !!member && (member.role === 'owner' || member.role === 'admin');
+    return !!member && (String(member.role || '').toLowerCase() === 'owner' || String(member.role || '').toLowerCase() === 'admin');
   }
 
   static async ensurePrimaryMember(workspaceId: string, username: string): Promise<void> {
@@ -367,15 +492,21 @@ export class WorkspaceModel {
         w.name,
         w.description,
         w.type,
-        wm.role,
-        wm.is_primary,
+        CASE
+          WHEN LOWER(COALESCE(w.owner_username, '')) = LOWER(?) THEN 'owner'
+          ELSE wm.role
+        END AS role,
+        CASE
+          WHEN LOWER(COALESCE(w.owner_username, '')) = LOWER(?) THEN 1
+          ELSE wm.is_primary
+        END AS is_primary,
         w.is_active,
         w.created_at
-      FROM workspace_members wm
-      JOIN workspaces w ON w.workspace_id = wm.workspace_id
-      WHERE wm.workspace_id = ? AND wm.username = ? AND w.is_active = 1
+      FROM workspaces w
+      LEFT JOIN workspace_members wm ON wm.workspace_id = w.workspace_id AND LOWER(wm.username) = LOWER(?)
+      WHERE w.workspace_id = ? AND w.is_active = 1
       LIMIT 1
-    `, [workspaceId, username]);
+    `, [username, username, username, workspaceId]);
     return rows[0] || null;
   }
 

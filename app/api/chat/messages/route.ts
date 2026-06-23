@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
     if (!user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     const { searchParams } = new URL(req.url);
     const convId = searchParams.get('convId');
+    const sessionId = searchParams.get('sessionId');
     const before = searchParams.get('before');
     const limitParam = searchParams.get('limit');
     if (!convId) return NextResponse.json({ success: false, error: 'convId required' }, { status: 400 });
@@ -28,7 +29,17 @@ export async function GET(req: NextRequest) {
     if (membership.length === 0) {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
-    const messages = await ChatModel.getMessages(convId, limit, before || undefined);
+    if (sessionId) {
+      const validSession = await query<any[]>(
+        'SELECT 1 FROM chat_sessions WHERE session_id = ? AND conv_id = ? LIMIT 1',
+        [sessionId, convId]
+      ).catch(() => []);
+      if (validSession.length === 0) {
+        return NextResponse.json({ success: false, error: 'Session not found' }, { status: 404 });
+      }
+    }
+
+    const messages = await ChatModel.getMessages(convId, limit, before || undefined, sessionId || undefined);
     await ChatModel.markAsRead(convId, user.username);
     return NextResponse.json({ success: true, messages });
   } catch (e: any) {
@@ -102,9 +113,19 @@ export async function POST(req: NextRequest) {
       const agent = await ChatModel.getAgentById(conv.agent_id);
       if (agent) {
         if (!hasGroqConfig()) {
-          aiReply = await ChatModel.sendMessage(convId, agent.agent_id, 'AI features disabled. Add GROQ_API_KEY to .env', 'ai');
+          aiReply = await ChatModel.sendMessage(
+            convId,
+            agent.agent_id,
+            'AI features disabled. Add GROQ_API_KEY to .env',
+            'ai',
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            finalSessionId || undefined
+          );
         } else {
-          const history = await ChatModel.getMessages(convId, 20);
+          const history = await ChatModel.getMessages(convId, 20, undefined, finalSessionId || undefined);
           const memory = await ChatModel.getAgentMemory(agent.agent_id, user.username);
 
           // Get context
@@ -275,7 +296,17 @@ Selalu konfirmasi ke user setelah eksekusi. Format action HARUS tepat.`;
               replyText = replyText + '\n\n' + actionResults.join('\n');
             }
 
-            aiReply = await ChatModel.sendMessage(convId, agent.agent_id, replyText.trim(), 'ai');
+            aiReply = await ChatModel.sendMessage(
+              convId,
+              agent.agent_id,
+              replyText.trim(),
+              'ai',
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              finalSessionId || undefined
+            );
 
             // Store memory
             if (conv.type === 'ai_personal') {
@@ -300,7 +331,17 @@ Selalu konfirmasi ke user setelah eksekusi. Format action HARUS tepat.`;
             }
 
           } catch (aiErr: any) {
-            aiReply = await ChatModel.sendMessage(convId, agent.agent_id, `⚠️ Error: ${aiErr.message}. Silakan coba lagi.`, 'ai');
+            aiReply = await ChatModel.sendMessage(
+              convId,
+              agent.agent_id,
+              `⚠️ Error: ${aiErr.message}. Silakan coba lagi.`,
+              'ai',
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              finalSessionId || undefined
+            );
           }
         }
       }
@@ -326,6 +367,7 @@ export async function PATCH(req: NextRequest) {
 
     if (action === 'delete') {
       await query('UPDATE chat_messages SET is_deleted = 1, content = "This message was deleted" WHERE msg_id = ?', [msgId]);
+      await ChatModel.refreshConversationLastMessage(msgs[0].conv_id);
       return NextResponse.json({ success: true });
     }
     if (action === 'edit' && content?.trim()) {

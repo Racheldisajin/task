@@ -20,7 +20,7 @@ function MsgStatus({ status }: { status?: string }) {
   if (!status || status === 'sending') return <Clock size={11} style={{ color: 'rgba(107,114,128,0.7)' }} />;
   if (status === 'sent') return <Check size={11} style={{ color: 'rgba(107,114,128,0.8)' }} />;
   if (status === 'delivered') return <CheckCheck size={11} style={{ color: 'rgba(107,114,128,0.8)' }} />;
-  if (status === 'read') return <CheckCheck size={11} style={{ color: '#3b82f6' }} />;
+  if (status === 'read') return <CheckCheck size={11} style={{ color: '#2459b2' }} />;
   if (status === 'failed') return <AlertCircle size={11} style={{ color: '#ef4444' }} />;
   return null;
 }
@@ -122,16 +122,16 @@ export default function MessageBubble({
   const senderName = msg.sender_full_name || msg.sender;
 
   const bubbleBg = isOwn
-    ? 'linear-gradient(135deg, #A78BFA, #C4B5FD)'
+    ? 'linear-gradient(145deg, #2459b2, #143b78)'
     : isAI
-      ? (agentType === 'ai_personal' ? 'linear-gradient(135deg, #f0fdf4, #dcfce7)' : 'linear-gradient(135deg, #f0fdf4, #dcfce7)')
-      : 'white';
+      ? 'linear-gradient(145deg, rgba(232,240,247,0.9), rgba(190,217,240,0.6))'
+      : 'rgba(255,255,255,0.92)';
 
   const bubbleBorder = isOwn
     ? 'none'
     : isAI
-      ? '1px solid rgba(16,185,129,0.2)'
-      : '1px solid rgba(226,232,240,0.7)';
+      ? '1px solid rgba(36,89,178,0.18)'
+      : '1px solid rgba(226,232,240,0.6)';
 
   const bubbleRadius = isOwn ? '18px 18px 4px 18px' : '18px 18px 18px 4px';
 
@@ -161,7 +161,7 @@ export default function MessageBubble({
         alignItems: 'flex-end',
         marginBottom: 2,
         padding: '1px 0',
-        background: isSelected ? 'rgba(124,58,237,0.06)' : 'transparent',
+        background: isSelected ? 'rgba(36,89,178,0.06)' : 'transparent',
         borderRadius: 8,
         transition: 'background 120ms',
         cursor: selectionMode ? 'pointer' : 'default',
@@ -176,8 +176,8 @@ export default function MessageBubble({
       {selectionMode && (
         <div style={{
           width: 20, height: 20, borderRadius: '50%',
-          border: `2px solid ${isSelected ? '#7c3aed' : '#d1d5db'}`,
-          background: isSelected ? '#7c3aed' : 'white',
+          border: `2px solid ${isSelected ? '#2459b2' : '#d1d5db'}`,
+          background: isSelected ? '#2459b2' : 'white',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           flexShrink: 0, alignSelf: 'center', marginRight: isOwn ? 0 : 4, marginLeft: isOwn ? 4 : 0,
           transition: 'all 120ms',
@@ -188,7 +188,7 @@ export default function MessageBubble({
 
       {/* Avatar */}
       {!isOwn && (
-        <div style={{ width: 30, height: 30, borderRadius: '50%', flexShrink: 0, overflow: 'hidden', background: isAI ? 'linear-gradient(135deg,#10b981,#059669)' : 'linear-gradient(135deg,#6366f1,#8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '0.6875rem', fontWeight: 700 }}>
+        <div style={{ width: 30, height: 30, borderRadius: '50%', flexShrink: 0, overflow: 'hidden', background: isAI ? 'linear-gradient(135deg,#4c7fc4,#1e4d91)' : 'linear-gradient(135deg,#2459b2,#143b78)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '0.6875rem', fontWeight: 700 }}>
           {senderAvatar ? (
             <img src={getAvatarUrl(senderAvatar)} alt={senderName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
           ) : isAI ? (
@@ -212,10 +212,10 @@ export default function MessageBubble({
             gap: 3,
             zIndex: 10,
             background: 'white',
-            border: '1px solid rgba(226,232,240,0.8)',
+            border: '1px solid rgba(36,89,178,0.12)',
             borderRadius: 20,
             padding: '3px 6px',
-            boxShadow: '0 2px 12px rgba(0,0,0,0.1)',
+            boxShadow: '0 3px 14px rgba(36,89,178,0.12)',
             animation: 'fadeInScale 100ms ease',
           }}>
             {[
@@ -245,9 +245,9 @@ export default function MessageBubble({
             gap: 2,
             padding: '6px 10px',
             background: 'white',
-            border: '1px solid rgba(226,232,240,0.7)',
+            border: '1px solid rgba(36,89,178,0.12)',
             borderRadius: 999,
-            boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+            boxShadow: '0 4px 20px rgba(36,89,178,0.18)',
             zIndex: 200,
             animation: 'fadeInScale 120ms ease',
           }}>
@@ -268,20 +268,20 @@ export default function MessageBubble({
             onClick={() => onScrollToReply?.(msg.reply_to)}
             style={{
               padding: '6px 10px',
-              background: isOwn ? 'rgba(167,139,250,0.2)' : 'rgba(226,232,240,0.5)',
+              background: isOwn ? 'rgba(36,89,178,0.25)' : 'rgba(36,89,178,0.06)',
               borderRadius: 10,
-              borderLeft: '3px solid #7c3aed',
+              borderLeft: '3px solid #2459b2',
               fontSize: '0.75rem',
-              color: '#6B7280',
+              color: isOwn ? 'rgba(255,255,255,0.85)' : '#6B7280',
               maxWidth: '100%',
               marginBottom: 2,
               cursor: 'pointer',
               transition: 'background 120ms',
             }}
-            onMouseEnter={e => (e.currentTarget.style.background = isOwn ? 'rgba(167,139,250,0.3)' : 'rgba(226,232,240,0.7)')}
-            onMouseLeave={e => (e.currentTarget.style.background = isOwn ? 'rgba(167,139,250,0.2)' : 'rgba(226,232,240,0.5)')}
+            onMouseEnter={e => (e.currentTarget.style.background = isOwn ? 'rgba(36,89,178,0.35)' : 'rgba(36,89,178,0.1)')}
+            onMouseLeave={e => (e.currentTarget.style.background = isOwn ? 'rgba(36,89,178,0.25)' : 'rgba(36,89,178,0.06)')}
           >
-            <div style={{ fontWeight: 700, color: '#7c3aed', marginBottom: 2, fontSize: '0.6875rem' }}>{msg.reply_sender_name || msg.reply_sender}</div>
+            <div style={{ fontWeight: 700, color: isOwn ? 'rgba(255,255,255,0.9)' : '#2459b2', marginBottom: 2, fontSize: '0.6875rem' }}>{msg.reply_sender_name || msg.reply_sender}</div>
             <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 280 }}>{msg.reply_content}</div>
           </div>
         )}
@@ -294,12 +294,12 @@ export default function MessageBubble({
             borderRadius: bubbleRadius,
             background: bubbleBg,
             border: bubbleBorder,
-            boxShadow: isOwn ? '0 2px 10px rgba(167,139,250,0.22)' : '0 1px 4px rgba(0,0,0,0.06)',
+            boxShadow: isOwn ? '0 3px 14px rgba(36,89,178,0.28)' : '0 2px 10px rgba(36,89,178,0.06)',
             position: 'relative',
             display: 'inline-block',
             width: 'fit-content',
             maxWidth: '100%',
-            outline: isPinned ? '2px solid rgba(124,58,237,0.4)' : 'none',
+            outline: isPinned ? '2px solid rgba(36,89,178,0.4)' : 'none',
             outlineOffset: 2,
             opacity: isDeleted ? 0.6 : 1,
             transition: 'all 120ms',
@@ -307,7 +307,7 @@ export default function MessageBubble({
         >
           {/* Pinned indicator */}
           {isPinned && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.625rem', color: '#7c3aed', fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.625rem', color: '#2459b2', fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               <Pin size={9} /> Pinned
             </div>
           )}
@@ -319,20 +319,20 @@ export default function MessageBubble({
 
           {/* Group sender name */}
           {!isOwn && isGroup && (
-            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#7c3aed', marginBottom: 3, fontFamily: 'DM Sans, sans-serif' }}>
+            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#3d6ba3', marginBottom: 3, fontFamily: 'DM Sans, sans-serif' }}>
               {senderName}
             </div>
           )}
 
           {/* AI badge */}
           {isAI && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.625rem', color: '#059669', fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.625rem', color: '#1e4d91', fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               <Bot size={9} /> AI
             </div>
           )}
 
           {/* Content */}
-          <div style={{ fontSize: '14.5px', lineHeight: 1.55, color: isOwn ? '#1F2937' : '#1F2937', fontFamily: 'DM Sans, sans-serif', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+          <div style={{ fontSize: '14.5px', lineHeight: 1.55, color: isOwn ? '#ffffff' : '#1F2937', fontFamily: 'DM Sans, sans-serif', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
             {isDeleted ? (
               <span style={{ color: '#9CA3AF', fontStyle: 'italic', fontSize: '0.875rem' }}>🚫 This message was deleted</span>
             ) : (
@@ -349,8 +349,8 @@ export default function MessageBubble({
           {/* Meta row */}
           {!isDeleted && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4, justifyContent: 'flex-end' }}>
-              {msg.is_edited === 1 && <span style={{ fontSize: '0.625rem', color: isOwn ? 'rgba(55,65,81,0.6)' : '#9CA3AF', fontStyle: 'italic' }}>edited</span>}
-              <span style={{ fontSize: '0.6875rem', color: isOwn ? 'rgba(55,65,81,0.7)' : 'rgba(107,114,128,0.8)', fontWeight: 500, whiteSpace: 'nowrap' }}>
+              {msg.is_edited === 1 && <span style={{ fontSize: '0.625rem', color: isOwn ? 'rgba(255,255,255,0.65)' : '#9CA3AF', fontStyle: 'italic' }}>edited</span>}
+              <span style={{ fontSize: '0.6875rem', color: isOwn ? 'rgba(255,255,255,0.75)' : 'rgba(107,114,128,0.8)', fontWeight: 500, whiteSpace: 'nowrap' }}>
                 {new Date(msg.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
               </span>
               {isOwn && <MsgStatus status={msg.status || 'sent'} />}
@@ -366,11 +366,11 @@ export default function MessageBubble({
                 style={{
                   display: 'flex', alignItems: 'center', gap: 3,
                   padding: '2px 7px',
-                  background: r.hasReacted ? 'rgba(59,130,246,0.12)' : 'rgba(255,255,255,0.9)',
-                  border: r.hasReacted ? '1px solid rgba(59,130,246,0.35)' : '1px solid rgba(226,232,240,0.8)',
+                  background: r.hasReacted ? 'rgba(36,89,178,0.12)' : 'rgba(255,255,255,0.9)',
+                  border: r.hasReacted ? '1px solid rgba(36,89,178,0.35)' : '1px solid rgba(36,89,178,0.15)',
                   borderRadius: 999, fontSize: '0.75rem', cursor: 'pointer',
                   fontFamily: 'DM Sans, sans-serif', color: '#374151',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+                  boxShadow: '0 1px 4px rgba(36,89,178,0.06)',
                   transition: 'all 120ms',
                 }}
                 title={r.users?.join(', ')}
@@ -393,16 +393,16 @@ export default function MessageBubble({
             top: menuPos.y,
             zIndex: 9999,
             background: 'white',
-            border: '1px solid rgba(226,232,240,0.8)',
-            borderRadius: 14,
-            boxShadow: '0 8px 32px rgba(0,0,0,0.16), 0 2px 8px rgba(0,0,0,0.08)',
+            border: '1px solid rgba(36,89,178,0.12)',
+            borderRadius: 16,
+            boxShadow: '0 8px 32px rgba(36,89,178,0.18), 0 2px 8px rgba(0,0,0,0.06)',
             padding: '6px',
             minWidth: 200,
             animation: 'fadeInScale 120ms ease',
           }}
         >
           {/* Quick reactions at top */}
-          <div style={{ display: 'flex', gap: 2, padding: '6px 8px 8px', borderBottom: '1px solid rgba(226,232,240,0.5)', marginBottom: 4 }}>
+          <div style={{ display: 'flex', gap: 2, padding: '6px 8px 8px', borderBottom: '1px solid rgba(36,89,178,0.1)', marginBottom: 4 }}>
             {QUICK_REACTIONS.slice(0, 6).map(emoji => (
               <button key={emoji} onClick={() => { onReact(msg.msg_id, emoji); setShowContextMenu(false); }}
                 style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.25rem', padding: '2px 4px', borderRadius: 6, transition: 'transform 120ms', lineHeight: 1 }}
@@ -436,3 +436,5 @@ export default function MessageBubble({
     </div>
   );
 }
+
+

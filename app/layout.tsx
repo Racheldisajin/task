@@ -12,7 +12,7 @@ const dmSans = DM_Sans({
 })
 
 export const metadata: Metadata = {
-  title: 'inyourtask',
+  title: 'Rayspace',
   description: 'Smart task management platform with AI assistant',
   icons: {
     icon: '/pavicon.png',
@@ -25,7 +25,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: '#3d6ba3',
+  themeColor: '#4a7ba5',
 }
 
 export default function RootLayout({

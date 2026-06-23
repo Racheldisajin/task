@@ -6,6 +6,7 @@ import {
   CheckSquare, Search, Globe, Database, Cpu, Sparkles,
   ChevronRight, Send, Settings, Edit2, Save, Loader2
 } from 'lucide-react';
+import { getAIModelModeLabel } from '@/lib/aiModelDisplay';
 
 interface AIAgentPanelProps {
   agent: any;
@@ -17,15 +18,15 @@ interface AIAgentPanelProps {
 }
 
 const AI_CAPABILITIES = [
-  { icon: <CheckSquare size={16} />, label: 'Create Task', cmd: '/task Buat task baru: ', color: '#10b981', desc: 'Create tasks from chat' },
-  { icon: <Calendar size={16} />, label: 'Schedule', cmd: '/schedule Jadwalkan: ', color: '#3b82f6', desc: 'Schedule meetings & events' },
+  { icon: <CheckSquare size={16} />, label: 'Create Task', cmd: '/task Buat task baru: ', color: '#4c7fc4', desc: 'Create tasks from chat' },
+  { icon: <Calendar size={16} />, label: 'Schedule', cmd: '/schedule Jadwalkan: ', color: '#2459b2', desc: 'Schedule meetings & events' },
   { icon: <FileText size={16} />, label: 'Summarize', cmd: 'Tolong rangkum percakapan ini', color: '#8b5cf6', desc: 'Summarize conversations' },
   { icon: <Code size={16} />, label: 'Write Code', cmd: 'Tolong buatkan kode untuk: ', color: '#f59e0b', desc: 'Generate code snippets' },
   { icon: <BarChart2 size={16} />, label: 'Analyze Data', cmd: 'Analisis data berikut: ', color: '#ef4444', desc: 'Analyze and visualize data' },
   { icon: <Search size={16} />, label: 'Research', cmd: 'Cari informasi tentang: ', color: '#06b6d4', desc: 'Research topics' },
   { icon: <Globe size={16} />, label: 'Translate', cmd: 'Terjemahkan ke Bahasa Indonesia: ', color: '#84cc16', desc: 'Translate text' },
   { icon: <Brain size={16} />, label: 'Brainstorm', cmd: 'Bantu brainstorm ide untuk: ', color: '#ec4899', desc: 'Generate creative ideas' },
-  { icon: <Database size={16} />, label: 'Query Data', cmd: '/query ', color: '#6366f1', desc: 'Query business data' },
+  { icon: <Database size={16} />, label: 'Query Data', cmd: '/query ', color: '#1e4d91', desc: 'Query business data' },
   { icon: <Sparkles size={16} />, label: 'Improve Text', cmd: 'Perbaiki dan tingkatkan teks ini: ', color: '#f97316', desc: 'Enhance writing quality' },
 ];
 
@@ -86,12 +87,12 @@ export default function AIAgentPanel({ agent, conv, onClose, onSendCommand, onUp
       }}>
         {/* Header */}
         <div style={{ padding: '20px 20px 16px', borderBottom: '1px solid rgba(226,232,240,0.6)', display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
-          <div style={{ width: 48, height: 48, borderRadius: 14, background: conv?.type === 'ai_personal' ? 'linear-gradient(135deg,#7c3aed,#a78bfa)' : 'linear-gradient(135deg,#10b981,#059669)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <div style={{ width: 48, height: 48, borderRadius: 14, background: conv?.type === 'ai_personal' ? 'linear-gradient(135deg,#2459b2,#7da5e9)' : 'linear-gradient(135deg,#4c7fc4,#1e4d91)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <Bot size={24} color="white" />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: '1rem', fontWeight: 700, color: '#111827', fontFamily: 'DM Sans, sans-serif' }}>{agent?.name || 'AI Agent'}</div>
-            <div style={{ fontSize: '0.8125rem', color: '#6B7280' }}>{agent?.role || 'AI Assistant'} · {agent?.model || 'Groq'}</div>
+            <div style={{ fontSize: '0.8125rem', color: '#6B7280' }}>{agent?.role || 'AI Assistant'} · {getAIModelModeLabel(agent?.model)}</div>
           </div>
           <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid rgba(226,232,240,0.7)', background: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#6B7280' }}>
             <X size={16} />
@@ -104,11 +105,11 @@ export default function AIAgentPanel({ agent, conv, onClose, onSendCommand, onUp
             <button key={t} onClick={() => setActiveTab(t)} style={{
               flex: 1, padding: '11px 4px', border: 'none', background: 'none',
               fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer',
-              color: activeTab === t ? '#7c3aed' : '#6B7280',
-              borderBottom: `2px solid ${activeTab === t ? '#7c3aed' : 'transparent'}`,
+              color: activeTab === t ? '#2459b2' : '#6B7280',
+              borderBottom: `2px solid ${activeTab === t ? '#2459b2' : 'transparent'}`,
               fontFamily: 'DM Sans, sans-serif', transition: 'all 140ms', textTransform: 'capitalize',
             }}>
-              {t === 'capabilities' ? '⚡' : t === 'prompts' ? '💬' : '⚙️'} {t}
+              {t === 'capabilities' ? 'Capabilities' : t === 'prompts' ? 'Prompts' : 'Settings'}
             </button>
           ))}
         </div>
@@ -190,7 +191,7 @@ export default function AIAgentPanel({ agent, conv, onClose, onSendCommand, onUp
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button onClick={() => setEditMode(false)} style={{ flex: 1, padding: '10px', border: '1px solid rgba(226,232,240,0.7)', borderRadius: 10, background: 'white', color: '#374151', fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
-                    <button onClick={saveAgent} disabled={saving} style={{ flex: 1, padding: '10px', border: 'none', borderRadius: 10, background: 'linear-gradient(135deg,#7c3aed,#6366f1)', color: 'white', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                    <button onClick={saveAgent} disabled={saving} style={{ flex: 1, padding: '10px', border: 'none', borderRadius: 10, background: 'linear-gradient(135deg,#2459b2,#1e4d91)', color: 'white', fontSize: '0.875rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                       {saving ? <Loader2 size={14} style={{ animation: 'spin 800ms linear infinite' }} /> : <Save size={14} />} Save
                     </button>
                   </div>
@@ -203,14 +204,14 @@ export default function AIAgentPanel({ agent, conv, onClose, onSendCommand, onUp
                   </div>
                   <div style={{ padding: '12px 14px', background: '#F9FAFB', borderRadius: 12 }}>
                     <div style={{ fontSize: '0.6875rem', color: '#9CA3AF', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Model</div>
-                    <div style={{ fontSize: '0.875rem', color: '#374151' }}>{agent?.model || 'openai/gpt-oss-20b'}</div>
+                    <div style={{ fontSize: '0.875rem', color: '#374151' }}>{getAIModelModeLabel(agent?.model)}</div>
                   </div>
                   <div style={{ padding: '12px 14px', background: '#F9FAFB', borderRadius: 12 }}>
                     <div style={{ fontSize: '0.6875rem', color: '#9CA3AF', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>System Prompt Preview</div>
                     <div style={{ fontSize: '0.8125rem', color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical' }}>{agent?.system_prompt}</div>
                   </div>
                   {(conv?.type === 'ai_personal' || agent?.created_by === agent?.owner_username) && (
-                    <button onClick={() => setEditMode(true)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '11px', border: '1px solid rgba(124,58,237,0.3)', borderRadius: 12, background: 'rgba(124,58,237,0.06)', color: '#7c3aed', fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer' }}>
+                    <button onClick={() => setEditMode(true)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '11px', border: '1px solid rgba(36,89,178,0.3)', borderRadius: 12, background: 'rgba(36,89,178,0.06)', color: '#2459b2', fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer' }}>
                       <Edit2 size={14} /> Customize Agent
                     </button>
                   )}
@@ -223,3 +224,4 @@ export default function AIAgentPanel({ agent, conv, onClose, onSendCommand, onUp
     </div>
   );
 }
+

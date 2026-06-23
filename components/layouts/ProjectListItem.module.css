@@ -95,11 +95,23 @@
   font-size: 0.75rem;
   font-weight: 500;
   color: #64748b;
+  flex-wrap: wrap;
 }
 
 .category svg {
   flex-shrink: 0;
   color: #3d6ba3;
+}
+
+.categoryTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(61, 107, 163, 0.1);
+  color: #3d6ba3;
+  font-size: 0.6875rem;
+  font-weight: 700;
 }
 
 /* ============================================================================

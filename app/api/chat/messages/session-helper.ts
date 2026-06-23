@@ -42,8 +42,8 @@ export async function getOrCreateSession(convId: string, sessionId?: string): Pr
 
     // Get default session or create one
     const defaultSession = await query(
-      'SELECT session_id FROM chat_sessions WHERE conv_id = ? AND title = ? LIMIT 1',
-      [convId, 'General Chat']
+      'SELECT session_id FROM chat_sessions WHERE conv_id = ? AND title IN (?, ?) ORDER BY FIELD(title, ?, ?) LIMIT 1',
+      [convId, 'General Session', 'General Chat', 'General Session', 'General Chat']
     );
 
     if ((defaultSession as any[]).length > 0) {
@@ -54,7 +54,7 @@ export async function getOrCreateSession(convId: string, sessionId?: string): Pr
     const newSessionId = `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
     await query(
       'INSERT INTO chat_sessions (session_id, conv_id, title) VALUES (?, ?, ?)',
-      [newSessionId, convId, 'General Chat']
+      [newSessionId, convId, 'General Session']
     );
     return newSessionId;
   } catch (e: any) {
@@ -103,7 +103,7 @@ export async function autoGenerateSessionTitle(sessionId: string, firstMessage: 
       let title = firstMessage.trim();
       title = title.replace(/^(hi|hello|halo|hai|hey|assalamualaikum|selamat pagi|selamat siang|selamat sore|selamat malam)[,!.\s]*/i, '');
       if (title.length > 50) title = title.substring(0, 50).trim() + '...';
-      if (title.length < 5) title = 'New Chat';
+      if (title.length < 5) title = 'New Session';
 
       await query(
         'UPDATE chat_sessions SET title = ? WHERE session_id = ?',
